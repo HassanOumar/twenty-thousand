@@ -1,5 +1,5 @@
 // Cloudflare Pages always sends a whole file; Safari plays a film only from a server that also sends parts of it. This answers for /trailer.mp4 alone.
-// The page online: index.html, LICENSE and docs/trailer.mp4 side by side in a folder `site`, this folder `functions` beside it, then: wrangler pages deploy site
+// The folder that goes online is made by tools/site.mjs.
 export const onRequest = async ({ request, env }) => {
   const part = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || ''),
     file = await env.ASSETS.fetch(new Request(request.url, { method: request.method })),

@@ -82,6 +82,7 @@ More tools, each explained in its first lines:
 
 ```
 node tools/bots.mjs all pit 3                  test players show how hard a night is
+node tools/site.mjs                            makes dist/pages, the folder that is put online
 node tools/listen.mjs                          builds tools/listen.html, a page to hear every sound
 node tools/look.mjs <page.html> <steps.mjs>    opens a page in a hidden browser and takes pictures
 ```

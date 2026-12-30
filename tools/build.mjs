@@ -56,7 +56,13 @@ try {
 }
 // The game begins one picture later, so that the first sheet of paper (#opening) is on the screen and its ring turns while everything else is made.
 const LATER = `requestAnimationFrame(()=>setTimeout(()=>{const g=document.getElementById('game'),s=document.createElement('script');s.textContent=g.textContent;g.remove();document.body.append(s)}))`;
-const html = `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Twenty Thousand</title>\n<style>\n${read('pages/style.css')}\n</style></head><body>\n${read('pages/body.html')}\n<script type="text/plain" id="game">\n${code}\n</script>\n<script>${LATER}</script></body></html>\n`;
+// What a browser wants to know. The icon lies in the page itself, so that the game stays one file. The page online says more: tools/site.mjs
+const HEAD = `<meta charset="utf-8"><title>Twenty Thousand</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Draw rings of gunpowder round an army of clay soldiers and blow them up. A free action game for the browser, with nothing to install.">
+<meta name="theme-color" content="#efe3c8">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(read('pages/icon.svg').trim())}">`;
+const html = `<!DOCTYPE html>\n<html lang="en"><head>${HEAD}\n<style>\n${read('pages/style.css')}\n</style></head><body>\n${read('pages/body.html')}\n<script type="text/plain" id="game">\n${code}\n</script>\n<script>${LATER}</script></body></html>\n`;
 const out = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'dist', 'twenty-thousand.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
