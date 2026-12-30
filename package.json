@@ -1,0 +1,1 @@
+{ "name": "twenty-thousand", "private": true, "license": "MIT", "type": "module", "scripts": { "build": "node tools/build.mjs", "sim": "node tools/sim.mjs" } }
