@@ -2,11 +2,11 @@
 
 *One brush against an army.*
 
-**[Play it now in your browser](https://hassanoumar.github.io/twenty-thousand/)**
+**[Play it now in your browser](https://twenty-thousand.pages.dev/)**
 
-[![A hero in red closes a ring of gunpowder round a crowd of soldiers and it explodes; then giants rise out of the army](docs/trailer.webp)](https://hassanoumar.github.io/twenty-thousand/docs/trailer.mp4)
+[![A hero in red closes a ring of gunpowder round a crowd of soldiers and it explodes; then giants rise out of the army](docs/trailer.webp)](https://twenty-thousand.pages.dev/trailer.mp4)
 
-[Watch the trailer with sound](https://hassanoumar.github.io/twenty-thousand/docs/trailer.mp4) (one minute)
+[Watch the trailer with sound](https://twenty-thousand.pages.dev/trailer.mp4) (one minute)
 
 You are the apprentice of a firework master, alone against twenty thousand clay soldiers. Wherever you run, your brush leaves a line of gunpowder. Run back to your own line and it is a ring. A ring explodes, with everybody inside.
 
@@ -14,7 +14,7 @@ So you want as many of them round you as you dare. That is the whole game, and i
 
 ## Play
 
-[Open the game](https://hassanoumar.github.io/twenty-thousand/) in a browser with WebGL 2, or download `index.html` and open that: it works without the internet. There is nothing to install, and the save stays in your browser.
+[Open the game](https://twenty-thousand.pages.dev/) in a browser with WebGL 2, or download `index.html` and open that: it works without the internet. There is nothing to install, and the save stays in your browser.
 
 | | |
 |---|---|
