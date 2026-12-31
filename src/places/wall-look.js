@@ -1,11 +1,15 @@
 // ───────── how the Wall in the Snow looks: empty paper, a little ink
 // The snow and the light on it: the wind has drawn long soft waves into it; it is warm where it lies high, a pale blue in the wide hollows; drifts lie across,
 // each with a sharp crest and a blue back. The field and the feet of the mountains round it (places/wall-mountains.js) are one snow. on: how much, a, b: noises
-const WL_SNOW = `void snowLight(vec2 p,vec4 a,vec4 b,float on,float day,inout vec3 c,inout float ink,out vec3 blue){float dr=texture(uDet,vec2(p.x*.016+b.a*.12,p.y*.055+b.r*.10)).r;ink+=on*(.075*smoothstep(.50,.60,dr)*smoothstep(.74,.60,dr)+.05*smoothstep(.52,.72,b.a));
+const WL_SNOW = `// by night: how the moon lies on a slope. Silver on what looks up and to it, deep blue on what turns away
+vec3 moonOn(float lit){return mix(vec3(.10,.145,.29),mix(vec3(.225,.295,.46),vec3(.50,.59,.74),smoothstep(.80,.97,lit)),smoothstep(.50,.78,lit));}
+void snowLight(vec2 p,vec4 a,vec4 b,float on,float day,inout vec3 c,inout float ink,out vec3 blue){float dr=texture(uDet,vec2(p.x*.016+b.a*.12,p.y*.055+b.r*.10)).r;ink+=on*(.075*smoothstep(.50,.60,dr)*smoothstep(.74,.60,dr)+.05*smoothstep(.52,.72,b.a));
  float hol=textureLod(uDet,p/71.+.17,2.5).r*.7+textureLod(uDet,p/29.,2.).b*.3+(a.r-.5)*.02;blue=mix(vec3(.80,.875,.985),vec3(.80,.87,1.03),uNit);
  c*=mix(vec3(1.),mix(vec3(1.015,1.,.97),blue,smoothstep(.44,.60,hol)*.85),day*on);
+ // by night the moon lies on what is high, in broad soft waves; the hollows go deep blue
+ c*=mix(vec3(1.),mix(vec3(1.56,1.52,1.38),vec3(.66,.76,.98),smoothstep(.44,.56,textureLod(uDet,vec2(p.x/97.+p.y/260.,p.y/52.)+.6,2.).r*.75+hol*.25)),uNit*on);
  float dn=p.y*.105+p.x*.035+1.3*sin(p.x*.041+.6)+(textureLod(uDet,p/47.,2.5).b-.5)*2.2,ds=fract(dn),dm=smoothstep(.45,.58,textureLod(uDet,p/89.+.4,3.).b+.12*sin(floor(dn)*2.4))*on;
- c*=mix(vec3(1.),blue*vec3(.93,.96,1.),day*dm*smoothstep(.0,.02,ds)*smoothstep(.55,.0,ds+(a.b-.5)*.06));ink+=dm*.20*smoothstep(.030,.0,abs(ds-.015))*smoothstep(.35,.6,a.g);}`;
+ c*=mix(vec3(1.),blue*vec3(.93,.96,1.),day*dm*smoothstep(.0,.02,ds)*smoothstep(.55,.0,ds+(a.b-.5)*.06));ink+=dm*.20*smoothstep(.030,.0,abs(ds-.015))*smoothstep(.35,.6,a.g);c+=vec3(.13,.15,.17)*uNit*dm*smoothstep(.90,.985,ds)*smoothstep(.30,.55,a.g);}`;
 places.wall.style = {
   use: 'snow',
   // by day the light is warm and the shadows blue; at dusk rose, then violet; the night is that of the technique
@@ -17,7 +21,7 @@ places.wall.style = {
     { s: 98, paper: [0.54, 0.5, 0.63], ink: [0.06, 0.06, 0.14], lite: [0.7, 0.67, 0.76], line: [0.09, 0.08, 0.16], near: [1.12, 0.98, 0.92], away: [0.82, 0.9, 1.07], nit: 0.56, fire: 0.45, sh: 0 }, // prettier-ignore
     { s: 99, sun: [0.42, 0.72, -0.4], sh: 0 },
     { s: 106, paper: [0.33, 0.36, 0.48], ink: [0.05, 0.06, 0.11], lite: [0.6, 0.65, 0.74], line: [0.6, 0.64, 0.72], near: [1.06, 1, 0.95], away: [0.9, 0.96, 1.05], nit: 0.8, fire: 0.5, sh: 0.4 }, // prettier-ignore
-    { s: 122, paper: [0.17, 0.215, 0.32], ink: [0.03, 0.042, 0.085], lite: [0.5, 0.57, 0.68], tint: [0.6, 0.66, 0.8], line: [0.78, 0.84, 0.92], near: [1.03, 1, 0.95], away: [0.95, 0.98, 1.04], nit: 1, fire: 0.62, sh: 0.8 }, // prettier-ignore
+    { s: 122, paper: [0.17, 0.215, 0.32], ink: [0.03, 0.042, 0.085], lite: [0.5, 0.57, 0.68], tint: [0.47, 0.55, 0.79], line: [0.78, 0.84, 0.92], near: [1.03, 1, 0.95], away: [0.95, 0.98, 1.04], nit: 1, fire: 0.62, sh: 0.8 }, // prettier-ignore
   ],
   mats: [
     [0.95, 0.955, 0.955, 0.5], // 10 snow on hills and roofs
@@ -57,7 +61,7 @@ float iceAt(float z){float t=clamp((z+102.)/12.,0.,17.99);int i=int(t),j=i+1;t=f
   f.c*=mix(vec3(1.),blue*vec3(.86,.90,.95),smoothstep(1.2,.05,di)*(1.-on)*.9);f.ink+=.6*smoothstep(.10,.02,abs(di))*smoothstep(.3,.5,a.g);bare*=1.-on;}
  // bare ground: wet earth
  // brown earth with stones and old grass, never a dark hole
- f.c=mix(f.c,mix(vec3(.66,.50,.34),vec3(.33,.235,.185),uNit)*(.80+.45*a.b),bare*.92);f.ink+=bare*(.06+.30*a.r*a.b+.30*smoothstep(.62,.9,a.g))*(1.-.5*uNit)+.30*smoothstep(.0,.35,bare)*smoothstep(.8,.45,bare);
+ f.c=mix(f.c,mix(vec3(.66,.50,.34),vec3(.205,.195,.225),uNit)*(.80+.45*a.b),bare*mix(.92,.52+.30*smoothstep(.42,.58,b.b*.5+w.r*.5),uNit));f.ink+=bare*(.06+.30*a.r*a.b+.30*smoothstep(.62,.9,a.g))*(1.-.5*uNit)+.30*smoothstep(.0,.35,bare)*smoothstep(.8,.45,bare);
  // footprints
  vec2 s=p*2.1,id=floor(s),l=fract(s)-.5;vec4 K=texture(uSnowMap,gm((id+.5)/2.1));float h=fract(sin(dot(id,vec2(12.9,78.2)))*43758.5),h2=fract(h*57.3);vec2 D=normalize(K.ba*2.-1.+vec2(1e-3));
  l-=(vec2(h,h2)-.5)*.34;l=vec2(dot(l,D),dot(l,vec2(-D.y,D.x)));float t=smoothstep(.0,.55,K.g),pr=smoothstep(1.,.62,length(l/vec2(.31,.145)))*step(h2,t*.62);
@@ -70,11 +74,15 @@ float iceAt(float z){float t=clamp((z+102.)/12.,0.,17.99);int i=int(t),j=i+1;t=f
  if(m<10.5&&m>9.5){float an=atan(N.x,N.z),sl=1.-N.y;f.c=sheet(P.xz,lit);lit=dot(N,uSun)*.5+.5;float st=texture(uDet,vec2(an*1.7+b.r*.15,P.y*.045)).b;
   f.ink=.62*smoothstep(.12,.42,sl)*smoothstep(.55,.72,st+(.62-lit)*.42)*(.4+a.r)+.20*exp(-P.y*2.2)*(.3+a.b);f.key=.5;
   // its side in the light is warm, the other blue in two washes; at its foot lies mist
-  float s1=lit+(b.r-.5)*.30+(a.r-.5)*.10,dy=1.-.6*uNit;f.c*=mix(vec3(1.),mix(mix(vec3(.66,.75,.93),vec3(.82,.89,.99),smoothstep(.32,.42,s1)),vec3(1.04,1.,.94),smoothstep(.56,.63,s1)),dy*smoothstep(-.1,1.3,P.y+(a.b-.5)*.8));f.ink*=smoothstep(.0,.9,P.y);}
- else if(m<2.5){f.c*=mix(vec3(1.),mix(vec3(.68,.74,.90),vec3(1.0,.93,.83),smoothstep(.36,.70,lit+(b.r-.5)*.15)),1.-.85*uNit);if(N.y>.5){f.ink*=.25;f.key=.62;}else{vec2 k=vec2(q.x*.9,q.y*2.1);k.x+=floor(k.y)*.5;vec2 e=abs(fract(k)-.5);float jn=smoothstep(.43,.49,max(e.x,e.y)+(a.r-.5)*.05);f.ink=f.ink*.55+.5*jn*smoothstep(.45,.65,w.r+a.b*.3)+.12*(1.-lit);}
+  float s1=lit+(b.r-.5)*.30+(a.r-.5)*.10,dy=1.-.6*uNit;f.c*=mix(vec3(1.),mix(mix(vec3(.66,.75,.93),vec3(.82,.89,.99),smoothstep(.32,.42,s1)),vec3(1.04,1.,.94),smoothstep(.56,.63,s1)),dy*smoothstep(-.1,1.3,P.y+(a.b-.5)*.8));f.ink*=smoothstep(.0,.9,P.y);
+  f.c=mix(f.c,moonOn(lit+(b.r-.5)*.16+(a.r-.5)*.07)*(.94+.12*a.b),uNit*smoothstep(-.2,.8,P.y));f.ink*=1.-.55*uNit;}
+ else if(m<2.5){f.c*=mix(vec3(1.),mix(vec3(.68,.74,.90),vec3(1.0,.93,.83),smoothstep(.36,.70,lit+(b.r-.5)*.15)),1.-.85*uNit);f.c*=mix(vec3(1.),mix(vec3(.60,.68,.92),vec3(1.5,1.48,1.36),smoothstep(.30,.80,lit)),uNit);if(N.y>.5){f.ink*=.25;f.key=.62;}else{vec2 k=vec2(q.x*.9,q.y*2.1);k.x+=floor(k.y)*.5;vec2 e=abs(fract(k)-.5);float jn=smoothstep(.43,.49,max(e.x,e.y)+(a.r-.5)*.05);f.ink=f.ink*.55+.5*jn*smoothstep(.45,.65,w.r+a.b*.3)+.12*(1.-lit);}
   // the Emperor's gold: poured over its crown, from the right to the left, as far as pots have come through; from there it runs down in thin streaks
   if(uGold>.004){float far=smoothstep(0.,5.,P.x-96.+uGold*200.+(b.r-.5)*14.),dr=texture(uDet,vec2(q.x*.42,.37)).r,run=4.75-smoothstep(.50,.72,dr)*3.6*smoothstep(.0,.35,uGold),gd=far*(N.y>.5?smoothstep(3.6,4.2,P.y):smoothstep(-.12,.12,P.y-run));f.c=mix(f.c,vec3(.95,.70,.22)*(.8+.4*a.b),gd*.93);gold=gd;f.ink*=1.-.45*gd;f.key=mix(f.key,1.6,gd);}}
- else if(m>10.5&&m<11.5){float e=abs(fract(abs(N.x)>abs(N.z)?P.z*2.2:P.x*2.2)-.5);f.ink+=.8*smoothstep(.30,.42,e);float sn=smoothstep(.45,.62,b.a+a.r*.35);f.c=mix(f.c,uPap,sn*.95);f.ink*=1.-sn*.9;}
+ else if(m>10.5&&m<11.5){ // a roof: rows of tiles run down it, snow lies between them, thick at the eaves and torn towards the ridge
+  float u=vU*1.55,e=abs(fract(u)-.5),px=fwidth(u);lit=dot(N,uSun)*.5+.5;
+  float sn=smoothstep(.52,.62,b.a*.8+a.r*.38+.24*e+(N.y-.62)*.6),row=smoothstep(.17+px,.17-px,e);
+  f.c=mix(mix(vec3(.30,.32,.38),vec3(.085,.105,.19),uNit)*(.72+.5*lit)*(1.+.55*row),mix(uPap*mix(vec3(.80,.87,1.),vec3(1.),smoothstep(.40,.62,lit)),moonOn(lit+.04),uNit),sn);f.ink=(1.-sn)*.42*smoothstep(.36,.46,e)+sn*.10*smoothstep(.38,.48,e);}
  else if(m>15.5&&m<16.5){f.ink*=.2;f.c*=1.+.5*uNit;}
  else if(m>16.5){f.c=mix(vec3(.98,.74,.40),vec3(1.9,1.05,.38),uNit);f.ink=0.;}
  f.c=mix(drained(f.c,P.xz),f.c,gold);`,
@@ -115,7 +123,9 @@ function wlBuild(m, m2, at, w, TOP) {
   }
 }
 const wlBase = (x, z) => max(0, wlHeight(x, z) - 0.35);
+const wlEaves = []; // [x, y, z, direction]: the side of a gate tower that one sees
 function wlMesh() {
+  wlEaves.length = 0;
   const far = HALF + 90,
     m = new Mesh(),
     m2 = new Mesh(),
@@ -159,6 +169,8 @@ function wlMesh() {
       putAt(m2, a.p[0], a.y, a.p[1], atan2(a.p[2], a.p[3]), (m) => {
         wlGateTower(m);
       });
+      const south = a.p[2] > 0 ? 1 : -1;
+      wlEaves.push([a.p[0] - a.p[3] * 3.5 * south, a.y + 8.5, a.p[1] + a.p[2] * 3.5 * south, -a.p[3] * south, a.p[2] * south]);
       const f = at[dir > 0 ? min(at.length - 1, 5) : max(0, at.length - 6)],
         side = f.n[1] > 0 ? 1 : -1;
       putAt(m2, f.p[0] + f.n[0] * side * 3.1, 0, f.p[1] + f.n[1] * side * 3.1, atan2(f.p[2] * dir, f.p[3] * dir), (m) => {
@@ -353,6 +365,13 @@ places.wall.things = (shadow) => {
 };
 on('lights', () => {
   if (!inPlace('wall')) return;
+  // lanterns under the eaves of the gate towers: warm ground where one gets through
+  for (const [x, y, z, a, b] of wlEaves) {
+    if (abs(x - cam.x) > cam.D + 8 || abs(z - cam.z) > cam.D + 8 || nightK < 0.05) continue;
+    const v = nightK * (1 + 0.05 * sin(clk * 6.3 + x) + 0.04 * sin(clk * 10.7 + z));
+    light(x + a * 1.5, z + b * 1.5, 13, 5, 2.6 * v, 1.5 * v, 0.5 * v, 0);
+    for (const s of [-1, 1]) if (iGem.n < 2590) iGem.d.set([x + s * b * 2.7, y, z - s * a * 2.7, -1.05 * v], iGem.n++ * 4);
+  }
   for (const t of wl.towers) {
     if (t.burn > 0) {
       const v = 1 + 0.15 * sin(clk * 11 + t.k) + 0.1 * sin(clk * 17.3 + t.k);
@@ -374,6 +393,12 @@ on('lights', () => {
           1.15,
           0.2,
         );
-    } else if (t.on && hypot(t.x - hero.x, t.z - hero.z) < 26) drawRound(t.x, t.z, 3.4);
+    } else if (t.on && nightK > 0.05 && abs(t.x - cam.x) < cam.D + 8 && abs(t.z - cam.z) < cam.D + 8) {
+      // coals in the basket of a tower that is still awake
+      const v = nightK * (1 + 0.1 * sin(clk * 9 + t.k));
+      light(t.x, t.z, 8, 4, 1.7 * v, 0.72 * v, 0.2 * v, 0);
+      if (iGem.n < 2590) iGem.d.set([t.x, 6.25, t.z, -0.95 * v], iGem.n++ * 4);
+    }
+    if (!(t.burn > 0) && t.on && hypot(t.x - hero.x, t.z - hero.z) < 26) drawRound(t.x, t.z, 3.4);
   }
 });

@@ -46,5 +46,7 @@ const SAY = {
   'The ring runs along the river': '',
   'The fog lifts': '',
 };
+// what helps is a key: it stands below the line (on a phone the seal beats instead)
+const SAY_KEY = { 'They are all round you': 'dash' };
 // so often in a life is each of these lines shown: after that he knows it
 const SAY_TIMES = 2;

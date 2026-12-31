@@ -47,9 +47,11 @@ const pStamp = prog(
   `uniform vec4 uBox;out vec2 p;void main(){p=uBox.xy+(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*uBox.z;gl_Position=vec4(p/uHalf,0,1);}`,
   `in vec2 p;layout(location=0) out vec4 o;layout(location=1) out vec4 e;${WASH}
 void main(){float D=(texture(uDist,(p-uBox.xy)/uBox.z*.5+.5).r-.5)*2.*uBox.w;vec4 a=texture(uDet,p/4.1+uSd),b=texture(uDet,p/17.+uSd*3.),h=texture(uDet,p/43.+uSd*2.);
- float d=D+(a.r-.5)*2.2+(b.r-.5)*4.2,soot=smoothstep(-.6,2.4,d)*(1.-.62*smoothstep(1.5,uBox.w+1.,D))*smoothstep(.44,.60,b.b*.5+h.r*.3+a.b*.30-.06);
- float vein=smoothstep(.034,.008,abs(b.r-.5+(a.r-.5)*.10))*smoothstep(.2,1.6,d)*smoothstep(.40,.56,h.b),m=clamp(soot*.46,0.,.55)*mix(1.,1.25,uEdge);
- o=vec4(${SCORCH}*m,m);float g=vein*.85;o=o*(1.-g)+vec4(${LEAF}*g,g);e=vec4(0);}`,
+ // a few broad pulls of a dry brush, all away from the middle: dark and torn where the powder lay, only a veil inside, and bare ground between them
+ vec2 q=p-uBox.xy;float R=length(q);q/=R+1e-3;float ray=texture(uDet,q*.17+uSd*5.+R*.0035).b,wide=texture(uDet,q*.055+uSd*2.).r;
+ float d=D+(b.r-.5)*3.4+(ray-.5)*3.2,band=smoothstep(-1.1,.9,d)*(1.-smoothstep(.9,2.4+uBox.w*.20,d))*smoothstep(.45,.57,ray*.50+wide*.30+a.r*.12+b.b*.14),veil=smoothstep(.2,4.,d)*smoothstep(.42,.58,h.r*.45+b.r*.25+ray*.20+b.b*.12);
+ float vein=smoothstep(.022,.006,abs(b.r-.5+(a.r-.5)*.06))*band*smoothstep(.46,.60,h.b),m=clamp(band*.50+veil*.15,0.,.55)*mix(1.,1.25,uEdge);
+ o=vec4(${SCORCH}*m,m);float g=vein*.7;o=o*(1.-g)+vec4(${LEAF}*g,g);e=vec4(0);}`,
 );
 const pFlood = prog(
   `uniform vec4 uBox;uniform mat4 uVP;out vec2 p;void main(){p=uBox.xy+(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*uBox.z;gl_Position=uVP*vec4(p.x,.045,p.y,1);}`,
@@ -193,13 +195,30 @@ on(
   },
   -3,
 );
-// a quiet spot of paper behind the hero, just before he is drawn over everything. Not when something hides him: then he is a red shape on it and nothing else
+// a quiet spot of paper behind the hero, just before he is drawn over everything: in the crowd he stands out by it. Beside a giant or a house there is none, it would
+// look like a hole in them (`besideTall`). Nor when something hides him: then he is a red shape on it and nothing else
 const pSpot = prog(
   `uniform mat4 uVP;uniform vec3 uAt,uX,uY;uniform float uR;out vec2 c;void main(){c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=uVP*vec4(uAt+(uX*c.x+uY*c.y)*uR,1);}`,
   `in vec2 c;uniform sampler2D uDet;uniform vec3 uPap;uniform float uNit,uK;out vec4 o;void main(){float n=texture(uDet,c*.18+.37).r,a=uK*smoothstep(1.,.30,length(c)+(n-.5)*.35)*mix(.42,.58,uNit);o=vec4(uPap*mix(1.03,.55,uNit)*a,a);}`,
 );
+const nextToTall = { k: 0, t: -1 };
+function besideTall() {
+  if (nextToTall.t === clk) return nextToTall.k;
+  let yes = giants.some((g) => g.alive && hypot(g.x - hero.x, g.z - hero.z) < g.r + 9);
+  for (let k = 0; k < 16 && !yes; k++) {
+    const a = (k * TAU) / 8,
+      r = k > 7 ? 5 : 2.5,
+      p = floor((hero.x + sin(a) * r + HALF) * TALL),
+      q = floor((hero.z + cos(a) * r + HALF) * TALL),
+      n = GW * TALL;
+    yes = p >= 0 && q >= 0 && p < n && q < n && tall[q * n + p] > 2.2;
+  }
+  nextToTall.k = clamp(nextToTall.k + (yes ? 1 : -1) * clamp(clk - nextToTall.t, 0, 0.1) * 5, 0, 1);
+  nextToTall.t = clk;
+  return nextToTall.k;
+}
 function quietSpot(C, x, y, z) {
-  pSpot.use({ uVP: C.uVP, uAt: [x, y, z], uX: cam.v.x, uY: cam.v.y, uR: 0.052 * cam.D, uDet: 3, uPap: C.uPap, uNit: C.uNit, uK: 1 - turn.hid });
+  pSpot.use({ uVP: C.uVP, uAt: [x, y, z], uX: cam.v.x, uY: cam.v.y, uR: 0.052 * cam.D, uDet: 3, uPap: C.uPap, uNit: C.uNit, uK: 1 - max(turn.hid, besideTall()) });
   gl.bindVertexArray(vNone);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }

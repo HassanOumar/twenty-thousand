@@ -31,7 +31,7 @@ const comes = (t) => !t || !dir.night?.has || dir.night.has.includes(KIND[t].id)
 on('reset', (title) => {
   const n = (faceOn && nights[night.id + '-' + faceOn.id]) || nights[night.id] || nights.pit; // the second face of a place has a night of its own
   Object.assign(dir, { night: n, clock: 0, at: 0, heat: 0, bored: 0, tempo: 1, might: 1, loose: 0, want: 0, main: false, mainAt: 0, escort: 0 });
-  Object.assign(dir, { rate: 9, kills0: 0, stress: 0, boss: null, fallen: 0, lead: null, giantT: 0, lesson: null });
+  Object.assign(dir, { rate: 30, kills0: 0, stress: 0, boss: null, fallen: 0, lead: null, giantT: 0, lesson: null });
   // Whoever loses the same night again and again gets it a little easier each time from the second loss in a row on, all of it from the fourth on; a win ends it.
   // mercy 0 to 1: softer soldiers, smaller wounds, longer breaths, one danger fewer at a time, giants who are out of breath longer. Nobody tells him
   const lost = title || night.kind !== 'night' ? 0 : save.get('foes.lost.' + night.id, 0);
@@ -57,15 +57,14 @@ function feel(dt) {
   dir.stress = max(dir.heat, low > 0.6 ? low : 0);
   dir.bored = dir.loose < dir.want * 0.35 && !omens.length && !drills.some((f) => toHero(f) < 24) ? dir.bored + dt : 0;
   // far more of them are up than there should be: first let him clear that
-  const glut = clamp((dir.loose - dir.want * 1.5 - 40) / 160, 0, 1);
+  const glut = clamp((dir.loose - dir.want * 2 - 100) / 500, 0, 1);
   dir.tempo = clamp(1.05 - dir.stress * 0.5 - glut * 0.5 + min(1, dir.bored / 5) * 1.6, 0.35, 2.6);
-  // strong is who breaks much: about 9 a second in the first minute, 45 a second in the sixth
+  // strong is who breaks much: 40 a second is usual in the first minute, 160 in the sixth. Who breaks three times as many has nearly twice the horde
   if (tick % 60 === 0) {
-    dir.rate = lerp(dir.rate ?? 9, kills - (dir.kills0 || 0), 0.06);
+    dir.rate = lerp(dir.rate ?? 30, kills - (dir.kills0 || 0), 0.06);
     dir.kills0 = kills;
-    const usual = 9 + run * 0.1;
-    // little: who has bought something in the workshop shall feel it
-    dir.might = clamp(lerp(dir.might, 0.84 + 0.2 * clamp(dir.rate / usual, 0, 2) - dir.stress * 0.25, 0.1), 0.7, 1.2);
+    const usual = 30 + run * 0.35;
+    dir.might = clamp(lerp(dir.might, 0.65 + 0.4 * clamp(dir.rate / usual, 0, 3) - dir.stress * 0.15, 0.1), 0.75, 1.85);
   }
 }
 const curve = (c, t) => {
@@ -109,9 +108,9 @@ function direct(dt) {
   stepGoals(dt);
 }
 // health that one soldier who touches the hero takes in a second
-// Beside a giant he is the danger, not the crowd; and while his circle is golden or his heart is open nobody stabs at all
-const besideGiant = () => (goldenNow() ? 0 : giants.some((g) => g.alive) ? 0.45 : 1);
-const bite = () => min(1 + run * 0.0086, 3.4) * (dir.night?.bite || 1) * lerp(0.6, 1, wakes()) * (1 - 0.4 * dir.mercy) * (1 + KEEN.bite * (dir.keen || 0)) * besideGiant();
+// Beside a giant a little less, and less than half while his circle is golden or his heart is open: that is the moment for the ring, not for a rest
+const besideGiant = () => (goldenNow() ? 0.4 : giants.some((g) => g.alive) ? 0.8 : 1);
+const bite = () => min(2.48 + run * 0.0144, 7.2) * (dir.night?.bite || 1) * lerp(0.6, 1, wakes()) * (1 - 0.55 * dir.mercy) * (1 + KEEN.bite * (dir.keen || 0)) * besideGiant();
 // Is this a good moment to stop and choose something? Not while a side of the field gets up and runs, not while a giant is announced or
 // stands up, not while the hero is in the thick of it or a danger is marked where he stands.
 const goodTime = () =>
@@ -123,37 +122,61 @@ const goodTime = () =>
   !omens.some((o) => !o.soft && hypot(o.x - hero.x, o.z - hero.z) < (o.r || 0) + 3);
 // Does a blow also wake those who sleep next to it? Only as long as there are not enough awake: the night has its waves, whatever is hit by chance.
 const stirred = () => dir.loose < dir.want;
+// The horde: so many hunt the hero within 26 metres of him, second by second, and it only ever grows. Nobody who hunts gives up, and there is no moment
+// without them: the art is to lead them, to keep a way open and to close a ring where they are thickest. The plan of the night (`flow`) makes it swell
+// and ebb a little. If there are too few of them, the nearest block without a flag breaks its ranks and runs at him; and more come from outside the picture.
+const HORDE = [[0, 130], [12, 260], [40, 460], [75, 600], [110, 760], [160, 1200], [240, 1900], [420, 2600]]; // it swells most after the first giant: before it, he has only two or three upgrades
+const TIDE = { rest: 0.9, hurry: 0.3, stands: 3, stage: 0.55 }; // seconds from one block that breaks to the next, the same when many are missing, that a block stands idle at most; on the stage of a giant
+const tide = () =>
+  curve(HORDE, run) *
+  (0.8 + 0.3 * min(1, curve(dir.night.flow, dir.clock) / 110)) *
+  (night.kind === 'night' && !save.get('best.' + night.id + '.won', 0) ? clamp(0.35 + run / 210, 0, 1) : 1); // a night that was never won rises more slowly: whoever is new has time to learn
+// Every great ring tears a hole, and they storm into it: for a moment all who hunt run nearly twice as fast
+const GAP_RUN = { from: 30, sec: 1.7, more: 0.95 };
+on('ringblast', (r) => !r.soft && r.kills > GAP_RUN.from && (dir.storm = GAP_RUN.sec));
+function breakRanks(lack) {
+  const A = arenaNow(); // the blocks round the stage of a giant break, too, one after the other: the wall itself comes for him
+  if (run - (dir.brokeAt ?? -9) < (A ? 2 : lack > 200 ? TIDE.hurry : TIDE.rest)) return 0;
+  let b = null,
+    bs = 34;
+  for (const f of drills) {
+    if (f.kind !== 'host' || f.gone || f.mode !== 1 || f.fill || (f.lock && !A) || f.fed || !settled(f)) continue;
+    f.idleAt ??= run;
+    const d = toHero(f) - 2 * (run - f.idleAt);
+    if (d < bs && toHero(f) < 34 && (lack > 40 || run - f.idleAt > TIDE.stands)) {
+      bs = d;
+      b = f;
+    }
+  }
+  if (!b) return 0;
+  dir.brokeAt = run;
+  const n = b.n;
+  leaveField(b);
+  dissolve(b, 0);
+  return n;
+}
 // keeps the number of free soldiers near the hero at what the night wants
 function loosen() {
   let n = 0;
-  const on1 = [],
-    off = [];
+  const off = [],
+    A = arenaNow(); // only who is on the stage of a giant counts
   near(hero.x, hero.z, 26, (i, dx, dz, d) => {
     if (st[i] !== 1 || fm[i] || daze[i] > 0 || py[i] > 0.1) return;
-    if (mood[i] === CHASE) {
-      n++;
-      if ((ty[i] === 0 || ty[i] === 2) && d > 2.5) on1.push([ty[i] === 2 ? d + 6 : d, i]);
-    } else if (mood[i] === KEEP && ty[i] === 0) off.push([d, i]);
+    if (mood[i] === CHASE) n += !A || hypot(px[i] - A.x, pz[i] - A.z) < A.r;
+    else if (mood[i] === KEEP && ty[i] === 0) off.push([d, i]);
   });
   dir.loose = n;
   dir.want =
-    curve(dir.night.flow, dir.clock) *
+    tide() *
+    (dir.night.horde || 1) *
     dir.might *
     dir.more *
     (1 + 0.4 * (dir.keen || 0)) *
-    (1 - dir.stress * 0.45) *
-    (dir.main ? 0.9 : 1) *
-    (arenaNow()?.great ? 0.3 : 1) * // on the stage of a great giant he is the danger, not the crowd
-    (dir.wallT > 0 || dir.backT > 0 ? 0.5 : 1);
-  // Only so many go for the hero at a time. Whoever is left over from a broken block waits a few metres off until it is his turn.
-  let over = n - dir.want * 1.2 - 8;
-  if (over > 0) {
-    on1.sort((a, b) => b[0] - a[0]);
-    on1.length = min(on1.length, Math.ceil(over));
-    backToRanks(on1.map((q) => q[1]));
-    return;
-  }
+    (1 - dir.stress * 0.15) *
+    (1 - 0.45 * dir.mercy) *
+    (A ? TIDE.stage : 1);
   let lack = dir.want - n;
+  if (lack > (A ? 40 : -dir.want * 0.5)) lack -= breakRanks(lack);
   if (lack < 6) return;
   off.sort((a, b) => a[0] - b[0]);
   for (const [, i] of off) {
@@ -162,7 +185,7 @@ function loosen() {
     lack--;
   }
   if (lack < 6) return;
-  const k = Math.ceil(min(lack * 0.22, 26)),
+  const k = Math.ceil(min(lack * 0.25, 110)),
     who = levy(k, viewR() * 0.8);
   for (const i of who) free(i);
 }

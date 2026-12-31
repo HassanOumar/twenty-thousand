@@ -252,8 +252,8 @@ function stepGoals(dt) {
         q.kind === 'shrine' ? 0.8 : 0.55,
       );
     if (q.kind === 'shrine' && !q.mark) q.mark = stain(q.x, q.z, 3, 'heal', 0.55) || 1; // a green pool on the ground, to be seen from above
-    // cranes show the way when it is out of sight
-    if ((q.crane -= dt) <= 0) {
+    // cranes show the way when it is out of sight; during an order only its own mark points somewhere
+    if ((q.crane -= dt) <= 0 && !orders.now) {
       q.crane = 1.5;
       cranes(q.x, q.z, c);
     }

@@ -14,7 +14,7 @@ So you want as many of them round you as you dare. That is the whole game, and i
 
 ## Play
 
-[Open the game](https://twenty-thousand.pages.dev/) in a browser with WebGL 2, or download `index.html` and open that: it works without the internet. There is nothing to install, and the save stays in your browser.
+[Open the game](https://twenty-thousand.pages.dev/) in a browser with WebGL 2, or download `index.html` and open that: it works without the internet. There is nothing to install, and the save stays in your browser. Whoever wants to can install the page as an app (in the settings, in the address bar of the browser, or on an iPhone with "Add to Home Screen") and play it offline.
 
 | | |
 |---|---|
@@ -34,7 +34,7 @@ The keys can be changed in the settings. Gamepad and touch work too.
 
 Those are exactly 20,000 dots, one for every soldier in the title.
 
-- **It is one file.** The pictures, the music, the story and the army fit in 2.9 MB, or 1 MB zipped.
+- **It is one file.** The pictures, the music, the story and the army fit in 3.5 MB, or 1.1 MB zipped.
 - **Nothing in it was recorded, painted or downloaded.** The trailer is made by the game as well. Every sound, every note and every brush stroke is calculated on your computer while you play. There is no game engine and no library.
 - **The title is not quite right.** 17,360 soldiers wait for you in the first night, 26,000 in the second.
 - **Every soldier is really there.** They push, make room and break, one by one. The program that moves them all is 24 kB.
@@ -53,7 +53,7 @@ In the last place 100,000 soldiers stand in the hall.
 
 ### How it was made
 
-By AI, directed by a human: one lead agent and 22 helpers (Claude). It took about 21 hours, 700 commits and 69,000 lines of code. Three of the helpers had only one job: to play the game as if they had never seen it, and complain.
+By AI, directed by a human: one lead agent and 44 helpers (Claude). It took about a day and a half, more than 900 commits and 77,000 lines of code. Twelve of the helpers had only one job: to play the game or read its story as if they had never seen it, and complain.
 
 ## Build
 
@@ -82,9 +82,10 @@ More tools, each explained in its first lines:
 
 ```
 node tools/bots.mjs all pit 3                  test players show how hard a night is
-node tools/site.mjs                            makes dist/pages, the folder that is put online
+node tools/site.mjs                            makes dist/pages, the folder that is put online: the game as an app that can be installed
 node tools/listen.mjs                          builds tools/listen.html, a page to hear every sound
 node tools/look.mjs <page.html> <steps.mjs>    opens a page in a hidden browser and takes pictures
+node tools/look.mjs <page.html> tools/settings.mjs    switches every setting in a night and measures that it does something
 ```
 
 `look.mjs` and `trailer.mjs` are written for Windows and need [Playwright](https://playwright.dev); set the environment variable `PLAYWRIGHT` to the path of `playwright-core/index.mjs`. After a change to `tools/army.c`, `node tools/wasm.mjs` needs clang.

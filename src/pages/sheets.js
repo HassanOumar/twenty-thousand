@@ -2,38 +2,63 @@
 // a goal's line of ink: how far one is
 const inkBar = (k) => `<i class="ink" style="--k:${clamp(k, 0, 1)}"></i>`;
 const clockText = (t) => floor(t / 60) + ':' + String(floor(t % 60)).padStart(2, '0');
+// all nights together: this one is added when it ends, or when he starts it again
+function countTime() {
+  // from the day on which it was first counted, when nights had been played before
+  if (!save.get('sum.time', 0) && save.get('sum.nights', 0) > 1) save.set('sum.timefrom', Date.now());
+  save.add('sum.time', floor(run));
+}
+// and in words
+function timePlayed() {
+  const m = floor(save.get('sum.time', 0) / 60),
+    since = save.get('sum.timefrom', 0);
+  if (m < 1) return '';
+  return `Time played${since ? ` since ${new Date(since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}: ${m < 60 ? `${m} min` : `${floor(m / 60)} h ${m % 60} min`}`;
+}
 
 pages.list.after = {
   make(q) {
     const place = q.kind === 'night' ? q.id : q.kind,
-      title = q.won ? 'You won the night' : q.left ? 'Enough for tonight' : q.time > 200 ? 'So close' : 'They got you',
-      small = innerHeight < 520,
-      s = small ? 0.5 : clamp(innerHeight / 1080, 0.6, 1.4);
+      s = phone.size(),
+      time = clockText(q.time),
+      // how long he lasted is the heading: in the fight nobody feels it. A won night says that first, and the time below it
+      beside = phone.low && !q.won && opt('large'), // no room for a line of its own
+      size = phone.small ? min(84 * s, (phone.low ? pages.leaf.offsetWidth * (beside ? 0.25 : 0.48) : innerWidth - 46) / brush.width(q.won ? 'You won the night' : `You lasted ${time}`, 1)) : 84 * s,
+      head = q.won
+        ? paper.word('You won the night', Math.round(size), { seed: 4, time: 420 })
+        : `${paper.word('You lasted', Math.round(size), { seed: 4, time: 300 })} ${paper.word(time, Math.round(size), { seed: 9, col: brush.RED, time: 300, wait: 300 })}`,
+      record = q.won ? q.best.fast : q.best.long,
+      mine = save.get('best.' + place + (q.face ? '-' + q.face : '') + (q.won ? '.time' : '.long'), 0),
+      small = record ? paper.word(q.won ? 'Your fastest!' : 'Your longest!', Math.round((beside ? 34 : 46) * s), { seed: 6, col: brush.RED, time: 360, wait: 700 }) : mine && (q.won ? mine < q.time - 1 : mine > q.time + 1) ? `${beside ? 'Longest' : q.won ? 'Your fastest here' : 'Your longest here'}: ${clockText(mine)}` : '',
+      lasted = q.won || small ? `<div class="lasted ${record ? 'record' : ''}">${q.won ? `<b>in ${time}</b>` : ''}<span>${small}</span></div>` : '';
     // a new place is open: the big button leads there
     const on = q.fresh.map((f) => f.gives).filter((g) => /^place\.(?!today)/.test(g)).pop();
-    this.to = on ? on.slice(6) : '';
+    this.to = q.place || (on ? on.slice(6) : '');
+    const placeNew = this.to ? `<p class="placenew ${phone.low ? 'low' : ''}"><small>A new place is open</small>${placeName(this.to)}</p>` : '';
     // one sentence for "The story so far": from the night that was won, or from the apprentice's memory. Asked for once: lostLine() goes on to the next memory
     const memory = (q.memory ??= q.won ? (q.kind === 'night' && nights[q.id]?.over) || '' : !q.left && typeof lostLine === 'function' ? lostLine() : '');
     if (memory) remember(memory);
-    // one of them large: whatever opens a place, then the hardest. The others stand below it, small and without words, and what else they gave in one line
-    const fresh = [...q.fresh].sort((a, b) => /^place/.test(b.gives) - /^place/.test(a.gives) || b.metal - a.metal),
+    // One of them large: the badge, an arrow, and what it opened, as large as the badge. The one that opened most, then the hardest. The others stand beside it,
+    // small and without words: what they opened, with the badge at its corner. A press on any of them leads to where it is used (pages/gifts.js)
+    const fresh = [...q.fresh].sort((a, b) => gifts.worth(b.gives) - gifts.worth(a.gives) || b.metal - a.metal),
       shown = fresh.slice(0, 1),
       small6 = fresh.slice(1, 5); // with more of them the row under the painting breaks and pushes the large one behind it
     const news = shown
       .map((f) => {
-        const [n, what] = book.tell(f.gives);
-        return `<li data-id="${f.id}"><b>${f.name}</b><em>${/advice/.test(what) ? '' : n}</em></li>`;
+        const soon = gifts.soon(f.gives);
+        return `<li data-id="${f.id}"><button class="go opened" data-do="gift" data-what="${f.gives}"><span class="from"></span><span class="tx"><small>${f.name} opened</small><b>${gifts.name(f.gives)}</b><em>${gifts.sort(f.gives)}${soon ? `, ${soon}` : ''}</em></span></button></li>`;
       })
       .join('');
     // the night once more in ten seconds (pages/retold.js). It takes the whole left side, what is new stands below it in one row
     const told = retelling?.of === q ? retelling : null;
     // left the drawing with the number, right only what is wanted now: what brought him down, how far he came, what it paid, once more
-    pages.leaf.innerHTML = `${news ? `<div class="news n${shown.length} ${told ? 'slim' : ''}"><ul>${news}</ul>${small6.length ? `<div class="rest">${small6.map((f) => `<span data-id="${f.id}" title="${f.name}: ${f.text}"></span>`).join('')}${fresh.length > 5 ? `<small>+${fresh.length - 5}</small>` : ''}</div>` : ''}</div>` : ''}${told ? '<div class="inkside"><div class="sheet" role="img" aria-label="the night, drawn from above"></div></div>' : `<div class="ringside ${news ? 'less' : ''}"><canvas class="shape" role="img" aria-label="your biggest ring"></canvas></div>`}
-<div class="tell"><h2>${paper.word(title, Math.round(84 * s), { seed: 4, time: 420 })}</h2>
-${q.end ? `<div class="fell"><canvas data-sight="${q.end.why[2]}"></canvas><p>${q.end.why[3]}</p></div>` : ''}${told ? '' : `<div class="score">${paper.word(fmt(q.kills), Math.round(118 * s), { seed: 7, col: brush.RED, time: 480, wait: 260 })}</div>`}${q.end && q.kind !== 'endless' ? `<div class="way"><canvas role="img" aria-label="${wayWords(q.end)}"></canvas></div>` : ''}
-<div class="pay"><span class="keg"></span><b>+${fmt(q.powder.sum)}<small>gunpowder</small></b><button class="go" data-do="shop">Workshop${hands.last === 'touch' ? '' : hands.last === 'pad' ? ' <kbd class="pad">RB</kbd>' : ' <kbd>E</kbd>'}${shopCan() ? '<em></em>' : ''}</button>${shop.of('ring') + shop.of('weapon') + shop.of('me') ? '' : '<p>Buys upgrades you keep for every night</p>'}</div>
-<div class="acts"><button class="go first big" data-do="${on ? 'onward' : 'again'}">${paper.word(on ? 'Go on' : 'Again', Math.round(60 * s) + 6, { col: '#f6ead0', seed: 3 })}</button></div>
-<div class="acts more">${on ? '<button class="go" data-do="again">Again here</button>' : ''}<button class="go" data-do="map">Map</button><button class="go" data-do="badges">Badges</button><button class="go" data-do="gallery">Paintings</button></div></div>`;
+    const gift = q.powder.parts.find((p) => /^Gift/.test(p[0]));
+    pages.leaf.innerHTML = `${news ? `<div class="news n${shown.length} ${told ? 'slim' : ''}"><ul>${news}</ul>${small6.length ? `<div class="rest">${small6.map((f) => `<button class="go opened" data-do="gift" data-what="${f.gives}" data-id="${f.id}" title="${f.name}: ${gifts.name(f.gives)}" aria-label="${f.name}: ${gifts.name(f.gives)}"></button>`).join('')}${fresh.length > 5 ? `<small>+${fresh.length - 5}</small>` : ''}</div>` : ''}</div>` : ''}${told ? '<div class="inkside"><div class="sheet" role="img" aria-label="the night, drawn from above"></div></div>' : `<div class="ringside ${news ? 'less' : ''}"><canvas class="shape" role="img" aria-label="your biggest ring"></canvas></div>`}
+<div class="tell rolls"><h2>${head}${beside ? lasted : ''}</h2>${beside ? '' : lasted}${placeNew}
+${q.end ? `<div class="fell"><canvas data-sight="${q.end.why[2]}"></canvas><p>${q.end.why[3]}${q.end.why[2] === 'dash' && hands.last !== 'touch' ? ' ' + hands.sign('dash') : ''}</p></div>` : ''}${told ? '' : `<div class="score">${paper.word(fmt(q.kills), Math.round(96 * s), { seed: 7, col: brush.RED, time: 480, wait: 260 })}</div>`}${q.end && q.kind !== 'endless' ? `<div class="way"><canvas role="img" aria-label="${wayWords(q.end)}"></canvas></div>` : ''}
+<div class="pay"><span class="keg"></span><b>+${fmt(q.powder.sum)}<small>gunpowder</small></b><button class="go" data-do="shop">Workshop${hands.last === 'touch' ? '' : hands.last === 'pad' ? ' <kbd class="pad">RB</kbd>' : ' <kbd>E</kbd>'}${shopCan() ? '<em></em>' : ''}</button>${shop.of('ring') + shop.of('weapon') + shop.of('me') ? '' : `<p>Buys upgrades you keep.${gift ? ` ${fmt(gift[1])} of it is a gift for ${/first/.test(gift[0]) ? 'your first night' : 'a beginner'}.` : ''}</p>`}</div>
+<div class="acts"><button class="go first big" data-do="${this.to ? 'onward' : 'again'}">${paper.word(this.to ? 'Go on' : 'Again', Math.round(60 * s) + 6, { col: '#f6ead0', seed: 3 })}</button></div>
+<div class="acts more">${this.to ? '<button class="go" data-do="again">Again here</button>' : ''}<button class="go" data-do="map">Map</button><button class="go" data-do="badges">Badges</button><button class="go" data-do="gallery">My paintings</button></div></div>`;
     hangThings(pages.leaf, Math.round((news ? 46 : 58) * s));
     if (pages.leaf.querySelector('.way')) drawWay(pages.leaf.querySelector('.way canvas'), q.end);
     this.t = 0;
@@ -44,21 +69,33 @@ ${q.end ? `<div class="fell"><canvas data-sight="${q.end.why[2]}"></canvas><p>${
     this.told = q;
     [...shown, ...small6].forEach((f, i) => {
       const li = pages.leaf.querySelector(`.news [data-id="${f.id}"]`),
-        c = badges.paint(f, Math.floor(told ? (i ? 60 : 104) * s : i ? 74 * s : min(li.clientWidth * 0.86, li.clientHeight * 0.58, innerHeight * 0.3)));
-      li.prepend(c);
+        wait = 500 + i * 240;
+      if (i) {
+        const px = Math.round(max(phone.small ? 44 : 0, (told ? 76 : 88) * s));
+        li.append(gifts.pic(f.gives, px), badges.paint(f, Math.round(px * 0.5)));
+      } else {
+        const px = Math.floor(told ? 128 * s : min(li.clientWidth * 0.34, innerHeight * 0.24));
+        li.querySelector('.from').append(badges.paint(f, px), gifts.arrow(Math.round(px * 0.5), Math.round(px * 0.3)), gifts.pic(f.gives, px));
+      }
       if (!first) return;
-      const wait = 500 + i * 240;
       li.classList.add('stamped');
       li.style.setProperty('--w', wait + 'ms');
-      setTimeout(() => c.isConnected && emit('badge', f), wait + 130);
+      setTimeout(() => li.isConnected && emit('badge', f), wait + 130);
     });
     if (told) pages.leaf.querySelector('.sheet').append(...told.sheets);
+    // only as many small ones as fit whole
+    const rest = phone.small && pages.leaf.querySelector('.news .rest');
+    if (rest) {
+      const to = rest.getBoundingClientRect().right + 1;
+      while (rest.lastElementChild?.getBoundingClientRect().right > to) rest.lastElementChild.remove();
+    }
     // the new badges have their own room under the painting, as high as they are; the painting gets what is left
     const slim = told && pages.leaf.querySelector('.news.slim');
-    if (slim) pages.leaf.querySelector('.inkside').style.bottom = `calc(1.5% + ${Math.ceil(slim.offsetHeight + (innerHeight < 520 ? 14 : 62 * s))}px)`;
+    if (slim) pages.leaf.querySelector('.inkside').style.bottom = `calc(1.5% + ${Math.ceil(slim.offsetHeight + (phone.small ? 14 : 62 * s))}px)`;
     if (!told) drawShape(pages.leaf.querySelector('.shape'), q.ring?.poly, q.ring?.kills); // with the replay there is no ring to draw
     this.ink = told;
   },
+  now: () => result,
   tick(dt) {
     if (pages.leaf.querySelector('.fell')) pages.list.who.tick.call(this, dt); // the small picture moves
     this.ink?.tick(dt);
@@ -72,14 +109,15 @@ ${q.end ? `<div class="fell"><canvas data-sight="${q.end.why[2]}"></canvas><p>${
     if (what === 'KeyE' || (what === 'next' && hands.last === 'pad')) return (this.does.shop(), true);
     return false;
   },
-  back: () => pages.open('map'),
+  back: () => pages.open('map', { from: 'after' }),
   does: {
     again: () => begin(),
-    onward: () => taleWayOn(() => pages.open('map', { to: pages.list.after.to })), // story/when.js: the way down first, once
+    onward: () => taleWayOn(() => pages.open('map', { to: pages.list.after.to, from: 'after' })), // story/when.js: the way down first, once
     shop: () => pages.open('shop', { from: 'after' }),
-    map: () => pages.open('map'),
+    map: () => pages.open('map', { from: 'after' }),
     badges: () => pages.open('badges', { from: 'after' }),
     gallery: () => pages.open('gallery', { from: 'after' }),
+    gift: (b) => gifts.see(b.dataset.what),
   },
 };
 // the biggest ring of the night in its true shape, written with a big brush, with the fire that came out of it
@@ -150,20 +188,22 @@ pages.list.pause = {
   make() {
     const l = ownList();
     el.shout.innerHTML = '';
-    pages.leaf.innerHTML = `${l ? `<div class="have">${l}</div>` : ''}<div class="note"><h2>${paper.word('Paused', Math.round(clamp(innerHeight * 0.055, 30, 64)), { seed: 6 })}</h2>
-<button class="go first" data-do="on">Continue</button><button class="go" data-do="who">How to play</button><button class="go" data-do="badges">Badges</button><button class="go" data-do="settings">Settings</button><button class="go" data-do="again">Restart</button><button class="go" data-do="leave">End this night</button></div>`;
+    pages.leaf.innerHTML = `${l ? `<div class="have">${l}</div>` : ''}<div class="note"><h2>${paper.word('Paused', Math.round(clamp(phone.h * 0.055, 30, 64)), { seed: 6 })}</h2>${yardOn ? '' : `<p class="sofar">You have lasted <b>${clockText(run)}</b></p>`}
+<button class="go first" data-do="on">Continue</button><button class="go" data-do="who">How to play</button><button class="go" data-do="badges">Badges</button><button class="go" data-do="sound">${soundWord()}</button><button class="go" data-do="settings">Settings</button><button class="go" data-do="again">Restart</button><button class="go" data-do="leave">End this night</button></div>`;
     paper.under(pages.leaf.querySelector('.note'), { seed: 21, tear: 11, shadow: 0.5 });
     if (l) paper.under(pages.leaf.querySelector('.have'), { seed: 33, tear: 9, shadow: 0.5 });
-    hangThings(pages.leaf, clamp(innerHeight * 0.07, 34, 100));
+    hangThings(pages.leaf, clamp(phone.h * 0.07, 34, 100));
   },
   act: (what) => (/^(start|KeyP)$/.test(what) ? (unpause(), true) : false),
   back: () => unpause(),
   does: {
     on: () => unpause(),
+    sound: () => snd.mute(),
     settings: () => pages.open('settings', { from: 'pause' }),
     who: () => pages.open('who', { from: 'pause', at: 0 }),
     badges: () => pages.open('badges', { from: 'pause' }),
     again() {
+      if (!yardOn) countTime();
       snd.hold(false);
       begin();
     },
@@ -212,11 +252,11 @@ pages.list.book = {
       pairs = Array.isArray(items[0]),
       notes = items[0] in NOTES,
       cut = items.length < 6 ? items.length : Math.ceil(items.length / 2),
-      s = innerHeight < 520 ? 0.46 : clamp(innerHeight / 1080, 0.62, 1.35),
+      s = phone.size(0.62, 1.35, 0.46),
       found = items.filter(pairs ? recipes.pair : notes ? recipes.note : recipes.open).length,
       rows = (q) => q.map((x) => (pairs ? this.pair(x) : notes ? this.note(x, s) : this.row(x))).join('');
-    pages.leaf.innerHTML = `<div class="codex"><canvas class="cover"></canvas><div class="left"><h2>${paper.word(name, Math.round(72 * s), { seed: this.at + 3 })}<small>${found} of ${items.length}</small></h2><ol>${rows(items.slice(0, cut))}</ol></div>
-<div class="right">${cut < items.length ? `<ol>${rows(items.slice(cut))}</ol>` : '<canvas class="plate"></canvas>'}</div></div>
+    pages.leaf.innerHTML = `<div class="codex rolls"><div class="open"><canvas class="cover"></canvas><div class="left"><h2>${paper.word(name, Math.round(72 * s), { seed: this.at + 3 })}<small>${found} of ${items.length}</small></h2><ol>${rows(items.slice(0, cut))}</ol></div>
+<div class="right">${cut < items.length ? `<ol>${rows(items.slice(cut))}</ol>` : '<canvas class="plate"></canvas>'}</div></div></div>
 <nav class="turn"><button class="go" data-do="prev" aria-label="page before">${this.at ? l[this.at - 1][0] : ''}</button><button class="go first" data-do="back">Close the book</button><button class="go" data-do="next" aria-label="next page">${this.at < n - 1 ? l[this.at + 1][0] : ''}</button></nav>`;
     const [a, , b] = pages.leaf.querySelectorAll('.turn button');
     a.disabled = !this.at;
@@ -224,7 +264,7 @@ pages.list.book = {
     this.cover(pages.leaf.querySelector('.cover'));
     const plate = pages.leaf.querySelector('.plate');
     if (plate) this.plate(plate);
-    hangThings(pages.leaf, clamp(innerHeight * (pairs ? 0.062 : 0.094), 30, 140));
+    hangThings(pages.leaf, clamp(phone.h * (pairs ? 0.062 : 0.094), 30, 140));
   },
   row(k) {
     if (recipes.open(k)) return `<li class="${UP[k].kind}" data-thing="${k}"><div><b>${UP[k].name}</b>${tryButton({ key: k })}<span>${cardOf(k).steps[0]}</span></div></li>`;
@@ -232,7 +272,9 @@ pages.list.book = {
     return `<li class="shut" data-thing="${k}" data-ghost="1"><div><b>${UP[k].name}</b>${tryButton({ key: k })}<span>${q ? q.text : ''}</span></div></li>`;
   },
   note(id, s) {
-    if (recipes.note(id)) return `<li class="note" aria-label="${NOTES[id]}">${paper.word(NOTES[id], Math.round(min(32, 1180 / NOTES[id].length) * s), { seed: id.length + 3, col: '#3f342a' })}</li>`;
+    const write = (l, size) => paper.word(l, size, { seed: id.length + 3, col: '#3f342a' });
+    if (recipes.note(id))
+      return `<li class="note" aria-label="${NOTES[id]}">${phone.small ? paper.fold(NOTES[id], 17, phone.up ? innerWidth - 90 : innerWidth / 2 - 96).map((l) => `<p>${write(l, 17)}</p>`).join('') : write(NOTES[id], Math.round(min(32, 1180 / NOTES[id].length) * s))}</li>`;
     const q = book.all.find((x) => x.id === id);
     return `<li class="note shut"><span>${q.secret ? '?' : q.name}</span></li>`;
   },
@@ -259,6 +301,7 @@ pages.list.book = {
       paper.sheet(g, w - 16 - k * 5, h - 24 - k * 2.4, { seed: 5 + k, tear: 1.4, shadow: 0.2, col: k ? '#e4d6b8' : '#f3e8ce' });
       g.restore();
     }
+    if (phone.up) return; // one leaf at a time: no fold
     // the fold in the middle: three soft lines of thin ink, no shine
     const m = w / 2;
     for (const [x, q] of [[0, 0.5], [-7, 0.2], [7, 0.2], [-15, 0.1], [15, 0.1]]) brush.stroke(g, [[m + x, 14, 3], [m + x + 1, h / 2, 5], [m + x, h - 14, 3]], { col: '#6b5a43', alpha: q, seed: x + 20, dry: 0.4 });
@@ -314,40 +357,62 @@ pages.list.book = {
   },
 };
 
+// the sound was switched, by the key M or on a page: the page shows it, and where no page does, a slip of paper says it
+const soundWord = () => (opt('mute') ? 'Sound is off' : 'Sound is on');
+let toldFor = 0;
+on('muted', () => {
+  if (!hasScreen) return;
+  const b = pages.at === 'pause' && pages.leaf.querySelector('[data-do="sound"]');
+  if (b) b.textContent = soundWord();
+  else if (pages.at === 'settings') pages.list.settings.shows('mute');
+  else {
+    const e = el.told;
+    e.textContent = soundWord();
+    show(e, true);
+    clearTimeout(toldFor);
+    toldFor = setTimeout(() => show(e, false), 1500);
+  }
+});
 // ── settings: a slip of paper with lines of ink one can make longer and shorter
 const LEVELS = [
-  ['sound', 'Sound'],
+  ['sound', 'Effects'],
   ['music', 'Music'],
 ];
+// [setting, name, what it does where the name does not say it, true: the switch is on while the setting is off]
 const SWITCHES = [
-  ['calm', 'Calm camera', ''],
-  ['nomeet', 'No hints', ''],
-  ['bright', 'Brighter hero', ''],
+  ['mute', 'Sound', '', true],
+  ['nomeet', 'Hints', '', true],
+  ['calm', 'Calm camera', 'No shaking, flashing or zooming out'],
+  ['bright', 'Mark the hero', 'Easier to find in the crowd'],
   ['large', 'Larger text', ''],
-  ['few', 'Fewer effects', ''],
+  ['few', 'Fewer effects', 'For a slow computer or phone'],
   ['rumble', 'Gamepad shakes', ''],
 ];
+const switchOn = (k) => !!opt(k) !== !!SWITCHES.find((s) => s[0] === k)[3];
 pages.list.settings = {
   make(o) {
     if (o) this.from = o.from;
-    const s = innerHeight < 520 ? 0.5 : clamp(innerHeight / 1080, 0.62, 1.3),
+    const s = phone.size(0.62, 1.3),
       pig = Object.keys(save.get('got.pigment', {})),
       now = opt('pigment') || '',
       touch = hands.last === 'touch', // no keys and no gamepad: their rows would only fill the small screen
-      flips = SWITCHES.filter(([k]) => !touch || k !== 'rumble').map(([k, n, t]) => `<button class="go row" data-k="${k}" data-do="flip" role="switch" aria-checked="${!!opt(k)}"><span>${n}${t ? `<small>${t}</small>` : ''}</span><i class="mark ${opt(k) ? 'on' : ''}"></i></button>`);
-    pages.leaf.innerHTML = `<div class="set"><h2>${paper.word('Settings', Math.round(76 * s), { seed: 9 })}</h2><div class="cols"><div>
-${LEVELS.map(([k, n]) => `<button class="go row level" data-k="${k}" data-do="none"><span>${n}</span>${inkBar(opt(k) / 100)}<b>${opt(k)}</b></button>`).join('')}
-${flips.slice(0, touch ? 3 : 9).join('')}
+      [sound, ...flips] = SWITCHES.filter(([k]) => !touch || k !== 'rumble').map(([k, n, t]) => `<button class="go row" data-k="${k}" data-do="flip" role="switch" aria-checked="${switchOn(k)}"><span>${n}${t ? `<small>${t}</small>` : ''}</span><i class="mark ${switchOn(k) ? 'on' : ''}"></i></button>`);
+    const more = [...(window.installer ? [['install', 'Install the game', 'Plays without the internet too']] : []), ['out', 'Your save as text'], ['again', 'Begin again from the first night']];
+    if (state === 'pause') snd.hold(false); // how loud something is one has to hear (`hushed`, sound/sound.js)
+    pages.leaf.innerHTML = `<div class="set"><h2>${paper.word('Settings', Math.round(76 * s), { seed: 9 })}</h2><div class="cols rolls"><div>
+${sound}
+${LEVELS.map(([k, n]) => `<button class="go row level ${opt('mute') ? 'off' : ''}" data-k="${k}" data-do="none"><span>${n}</span>${inkBar(opt(k) / 100)}<b>${opt(k)}</b></button>`).join('')}
+${flips.slice(0, touch ? 2 : 9).join('')}
 ${pig.length ? `<div class="row pigs"><span>Colour of your rings</span><div>${['', ...pig].map((p) => `<button class="go pig ${p === now ? 'on' : ''}" data-do="pigment" data-k="${p}" aria-label="${p || 'all colours in turn'}" style="--p:${{ '': `conic-gradient(${PIGMENT.vermilion} 0 33%,${PIGMENT.azurite} 0 66%,${PIGMENT.malachite} 0)`, malachite: PIGMENT.malachite, gold: PIGMENT.gold, rose: PIGMENT.rose, indigo: PIGMENT.azurite, ink: PIGMENT.ink, pearl: '#fffaf0' }[p]}"></button>`).join('')}</div></div>` : ''}
 </div><div>
-${touch ? flips.slice(3).join('') : Object.keys(KEYS)
-  .map((a) => `<button class="go row key" data-k="${a}" data-do="key"><span>${{ up: 'Run up', down: 'Run down', left: 'Run left', right: 'Run right', dash: 'Dash', strike: 'Strike', choose: 'Choose', pause: 'Pause' }[a]}</span><em>${hands.keysOf(a).map((c) => `<kbd>${hands.nameOf(c)}</kbd>`).join('')}</em></button>`)
+${touch ? flips.slice(2).join('') : Object.keys(KEYS)
+  .map((a) => `<button class="go row key" data-k="${a}" data-do="key"><span>${{ up: 'Run up', down: 'Run down', left: 'Run left', right: 'Run right', dash: 'Dash', strike: 'Strike', choose: 'Upgrade', pause: 'Pause' }[a]}</span><em>${hands.keysOf(a).map((c) => `<kbd>${hands.nameOf(c)}</kbd>`).join('')}${{ strike: '<kbd>Click</kbd>', dash: '<kbd>Right click</kbd>' }[a] || ''}</em></button>`)
   .join('')}
 ${touch ? '' : `<div class="row"><span>Save a picture of the game</span><em><kbd>P</kbd></em></div>
+${soundKey() ? '<div class="row"><span>Sound on or off</span><em><kbd>M</kbd></em></div>' : ''}
 <button class="go row" data-do="keys0"><span>Reset the keys</span></button>`}
-<button class="go row" data-do="out"><span>Your save as text</span></button>
-<button class="go row" data-do="again"><span>Begin again from the first night</span></button>
-</div></div><button class="go back" data-do="back">${state === 'pause' ? 'Back' : 'Back to the map'}</button></div>`;
+${touch ? more.map(([d, n, t]) => `<button class="go row" data-do="${d}"><span>${n}${t ? `<small>${t}</small>` : ''}</span></button>`).join('') : ''}
+</div></div><div class="foot"><button class="go back" data-do="back">${state === 'pause' || this.from === 'after' ? 'Back' : 'Back to the map'}</button>${touch ? '' : more.map(([d, n]) => `<button class="go" data-do="${d}">${n}</button>`).join('')}</div></div>`;
   },
   adjust(d) {
     const c = pages.cur;
@@ -359,6 +424,7 @@ ${touch ? '' : `<div class="row"><span>Save a picture of the game</span><em><kbd
     const k = c.dataset.k,
       v = clamp(Math.round(to / 10) * 10, 0, 100);
     if (v === opt(k)) return;
+    if (opt('mute')) snd.mute(); // whoever makes it louder wants to hear it
     setOpt(k, v);
     c.querySelector('.ink').style.setProperty('--k', v / 100);
     c.querySelector('b').textContent = v;
@@ -369,11 +435,21 @@ ${touch ? '' : `<div class="row"><span>Save a picture of the game</span><em><kbd
     if (what === 'right') return this.adjust(1);
     return false;
   },
+  // a switch and the picture of it, also when the key M has changed it
+  shows(k) {
+    const b = pages.leaf.querySelector(`[data-k="${k}"][data-do="flip"]`),
+      on = switchOn(k);
+    b?.setAttribute('aria-checked', on);
+    b?.querySelector('.mark').classList.toggle('on', on);
+    if (k === 'mute') for (const l of pages.leaf.querySelectorAll('.level')) l.classList.toggle('off', !on);
+  },
   leave() {
     keyWish = null;
+    if (state === 'pause') snd.hold(true);
   },
   back() {
     if (state === 'pause') pages.open('pause');
+    else if (this.from === 'after' && result && state !== 'play') pages.open('after', result);
     else if (this.from === 'title' || (state === 'title' && this.from !== 'map')) {
       pages.close();
       openTitle();
@@ -384,9 +460,9 @@ ${touch ? '' : `<div class="row"><span>Save a picture of the game</span><em><kbd
     back: () => pages.list.settings.back(),
     flip(b) {
       const k = b.dataset.k;
+      if (k === 'mute') return snd.mute();
       setOpt(k, !opt(k));
-      b.setAttribute('aria-checked', !!opt(k));
-      b.querySelector('.mark').classList.toggle('on', !!opt(k));
+      pages.list.settings.shows(k);
     },
     pigment(b) {
       setOpt('pigment', b.dataset.k);
@@ -403,6 +479,8 @@ ${touch ? '' : `<div class="row"><span>Save a picture of the game</span><em><kbd
         if (c !== 'Escape' || a === 'pause') {
           const all = { ...(opt('keys') || {}) };
           for (const q of Object.keys(KEYS)) if (q !== a && hands.keysOf(q).includes(c)) all[q] = hands.keysOf(q).filter((x) => x !== c);
+          // nothing is ever left without a key: what loses its only one gets the one that is free now
+          for (const q in all) if (q !== a && !all[q].length) all[q] = [hands.keysOf(a)[0]];
           all[a] = [c, ...KEYS[a].filter((x) => x !== c && !Object.keys(KEYS).some((q) => q !== a && (all[q] || KEYS[q]).includes(x)))].slice(0, 2);
           setOpt('keys', all);
         }
@@ -413,6 +491,13 @@ ${touch ? '' : `<div class="row"><span>Save a picture of the game</span><em><kbd
     },
     keys0() {
       setOpt('keys', {});
+      pages.open('settings', null, 0);
+    },
+    // only the page online offers it, and only where the browser can (tools/site.mjs)
+    install() {
+      const w = window.installer;
+      window.installer = null; // it can be asked once
+      safe(() => w?.prompt());
       pages.open('settings', null, 0);
     },
     out: () => pages.open('text'),
@@ -431,9 +516,9 @@ if (hasScreen)
 // one plain question, then the game knows nobody any more: the next key begins the first night with the opening scene
 pages.list.again = {
   make() {
-    const s = clamp(innerHeight / 1080, 0.45, 1.3);
-    pages.leaf.innerHTML = `<div class="set text again"><h2>${paper.word('Begin again?', Math.round(84 * s), { seed: 6 })}</h2>
-<p>Your nights, your gunpowder, your badges and your paintings are deleted. You cannot get them back.</p><p>Sound, picture and keys stay as they are.</p>
+    const s = clamp(phone.h / 1080, 0.45, 1.3);
+    pages.leaf.innerHTML = `<div class="set text again"><h2>${paper.title('Begin again?', Math.round(84 * s), { seed: 6 })}</h2>
+<p>Your nights, your gunpowder, your badges and your paintings are deleted. You cannot get them back.</p><p>Your settings stay as they are.</p>
 <div class="acts"><button class="go first big" data-do="no">${paper.word('No, go back', Math.round(44 * s) + 6, { col: '#f6ead0', seed: 3 })}</button><button class="go" data-do="yes">Yes, begin again from the first night</button></div></div>`;
     paper.under(pages.leaf.querySelector('.big'), { seed: 4, tear: 5, col: brush.RED });
   },
@@ -442,7 +527,7 @@ pages.list.again = {
     no: () => pages.list.again.back(),
     async yes() {
       const kept = {};
-      for (const k of ['sound', 'music', 'calm', 'bright', 'large', 'few', 'rumble', 'keys']) if (save.get('set.' + k) !== undefined) kept[k] = save.get('set.' + k);
+      for (const k of [...SWITCHES, ...LEVELS].map((s) => s[0]).concat('keys')) if (save.get('set.' + k) !== undefined) kept[k] = save.get('set.' + k);
       save.clear();
       save.set('set', kept);
       save.now();
@@ -455,7 +540,7 @@ pages.list.again = {
 };
 pages.list.text = {
   make() {
-    pages.leaf.innerHTML = `<div class="set text"><h2>${paper.word('Your save', Math.round(clamp(innerHeight * 0.06, 30, 70)), { seed: 9 })}</h2><p>Copy this text and keep it. To load an old save, paste it here and press \u201cLoad\u201d.</p><textarea class="go" spellcheck="false">${save.text()}</textarea><p class="said"></p><div class="acts"><button class="go first" data-do="copy">Copy</button><button class="go" data-do="take">Load</button><button class="go" data-do="back">Back</button></div></div>`;
+    pages.leaf.innerHTML = `<div class="set text"><h2>${paper.word('Your save', Math.round(clamp(phone.h * 0.06, 30, 70)), { seed: 9 })}</h2><p>Copy this text and keep it. To load an old save, paste it here and press \u201cLoad\u201d.</p><textarea class="go" spellcheck="false">${save.text()}</textarea><p class="said"></p><div class="acts"><button class="go first" data-do="copy">Copy</button><button class="go" data-do="take">Load</button><button class="go" data-do="back">Back</button></div></div>`;
   },
   back: () => pages.open('settings'),
   does: {

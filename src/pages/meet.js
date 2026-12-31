@@ -83,7 +83,7 @@ const meeting = (() => {
     words.innerHTML = `<canvas></canvas><span><b>${name}</b></span>`;
     const s = wordSize();
     words.style.fontSize = max(15, (deep ? 30 : 25) * s) + 'px';
-    round.width = round.height = Math.round(clamp(innerHeight * 0.5, 240, 900));
+    round.width = round.height = Math.round(clamp(phone.h * 0.5, 240, 900));
     for (const e of [round, words]) (show(e, e === words || (!bare && !m.hurt)), e.classList.remove('off')); // no circle over a blow that is falling
     // the paper is as wide as the longest line
     const text = document.createRange();
@@ -136,7 +136,7 @@ const meeting = (() => {
     drawSight(pic.getContext('2d'), now.id, now.t + 0.3, pic.width, pic.height);
     const [X, Y] = onScreen(now.x, now.id === 'giant' ? 3 : 0.8, now.z),
       wide = abs(onScreen(now.x + now.r, 0, now.z)[0] - X),
-      R = clamp(wide * 1.25, innerHeight * 0.07, innerHeight * 0.36),
+      R = clamp(wide * 1.25, phone.h * 0.07, phone.h * 0.36),
       k = min(1, now.t / 0.7);
     if (k !== now.drawn) circle((now.drawn = k));
     // it closes in from further out
@@ -158,11 +158,11 @@ const meeting = (() => {
       let best = 1e12;
       now.side = 0;
       put.forEach(([x, y], k) => {
-        const v = over(x, y, X, Y, R) * 2 + over(x, y, HX, HY, innerHeight * 0.09) + k;
+        const v = over(x, y, X, Y, R) * 2 + over(x, y, HX, HY, phone.h * 0.09) + k;
         if (v < best) [best, now.side] = [v, k];
       });
     }
-    if (now.edge) put[now.side] = [innerWidth / 2 - w / 2, innerHeight - h - 96 * wordSize()];
+    if (now.edge) put[now.side] = [innerWidth / 2 - w / 2, innerHeight - h - footRoom()];
     else put[now.side] = now.spot ||= clearSpot(w, h, now.blow);
     words.style.transform = `translate(${put[now.side].map((v) => v.toFixed(0) + 'px').join()})`;
     // so long a dash goes right through (LASTLY in weapons/strike.js)
@@ -193,11 +193,12 @@ const meeting = (() => {
       W = innerWidth,
       H = innerHeight,
       [X, Y] = onScreen(hero.x, 1, hero.z),
+      low = H - h - max(150 * u, footRoom()),
       dots = [];
     if (o?.len) for (let k = 0; k <= 16; k++) for (const s of [-1, -0.5, 0, 0.5, 1]) dots.push(onScreen(o.x + sin(o.a) * o.len * (k / 16) + cos(o.a) * o.hw * s, 0, o.z + cos(o.a) * o.len * (k / 16) - sin(o.a) * o.hw * s)); // prettier-ignore
     let best = null,
       least = 1e9;
-    for (const [x, y] of [[(W - w) / 2, H - h - 96 * u], [(W - w) / 2, 100 * u], [24 * u, H - h - 150 * u], [W - w - 24 * u, H - h - 150 * u], [24 * u, (H - h) / 2], [W - w - 24 * u, (H - h) / 2], [24 * u, 130 * u], [W - w - 24 * u, 130 * u]]) {
+    for (const [x, y] of [[(W - w) / 2, H - h - footRoom()], [(W - w) / 2, (phone.up ? 180 : 100) * u], [24 * u, low], [W - w - 24 * u, low], [24 * u, (H - h) / 2], [W - w - 24 * u, (H - h) / 2], [24 * u, 130 * u], [W - w - 24 * u, 130 * u]]) {
       const hit = (a, b, m) => a > x - m && a < x + w + m && b > y - m && b < y + h + m,
         v = dots.filter(([a, b]) => hit(a, b, 10)).length + (hit(X, Y, 90 * u) ? 60 : 0);
       if (v < least) [least, best] = [v, [x, y]];
@@ -274,7 +275,7 @@ const tellTop = (() => {
   // in the pause the fuse at the bottom explains itself as well
   const fuseSlip = document.createElement('p');
   fuseSlip.className = 'telltop low hide';
-  fuseSlip.innerHTML = 'Jade fills this rope. When it is full, <b>choose an upgrade</b>';
+  const tellFuse = () => (fuseSlip.innerHTML = `Jade burns this rope. At its end, ${hands.last === 'touch' ? 'tap' : 'press'} ${hands.last === 'touch' ? '<b>Upgrade</b>' : `${hands.sign('choose')} for <b>an upgrade</b>`}`);
   if (hasScreen) {
     el.tense.after(e);
     $('#fuse').append(fuseSlip);
@@ -297,7 +298,7 @@ const tellTop = (() => {
   const clear = (slip) => {
     const l = [...(pages.leaf?.children || [])].map((q) => q.getBoundingClientRect()),
       low = slip === fuseSlip,
-      u = innerHeight / 1080;
+      u = phone.h / 1080;
     return l.every((q) => (low ? q.bottom < innerHeight - 170 * u : q.top > 170 * u));
   };
   function put(on) {
@@ -326,12 +327,13 @@ const tellTop = (() => {
         paused = state === 'pause' && pages.at === 'pause';
       // said by itself once: what the night wants, in the first nights; what jade is good for, until the first choice of a life
       const young = !botOn && state === 'play' && hero.alive && !yardOn && !opt('nomeet') && save.get('sum.nights', 0) < 3, // this night is counted already
-        goal = young && run > 1 && run < 9 && night.kind === 'night',
-        low = (paused && clear(fuseSlip)) || (young && !save.get('seen.choices', 0) && toNext() > 0.04 && !pending);
+        goal = young && run > 1 && run < 9 && night.kind === 'night' && !saying(),
+        // where the slip lies the hints of the first steps and the few words of a meeting lie too: they come first
+        low = (paused && clear(fuseSlip)) || (young && !save.get('seen.choices', 0) && toNext() > 0.04 && !pending && !meeting.on && !steps.low);
       if (low === fuseSlip.classList.contains('hide')) {
         show(fuseSlip, low);
         el.help.style.visibility = paused ? 'hidden' : '';
-        if (low && !fuseSlip.querySelector('.under')) paper.under(fuseSlip, { seed: 9, tear: 5, shadow: 0.3 });
+        if (low) (tellFuse(), paper.under(fuseSlip, { seed: 9, tear: 5, shadow: 0.3 }));
       }
       put((paused && clear(e)) || (state === 'play' && hero.alive && !pending && !orderSign.on && (goal || t < tapped || (rest && t - rest > 600))));
     },

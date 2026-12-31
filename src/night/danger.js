@@ -67,7 +67,7 @@ function blowSoon(o) {
   emit('blow', { wait: o.dur, x: o.x, z: o.z, by: o.by });
   return omen({ blow: 1, a: atan2(dx, dz), ...o });
 }
-on('reset', () => Object.assign(hero, { owe: 0, jolt: 0, stabs: 0, stabAt: -9, spear: null, gapWay: null, stabbedAt: [] }));
+on('reset', () => Object.assign(hero, { owe: 0, jolt: 0, stabs: 0, stabAt: -9, spear: null, stabbed: null, gapWay: null, stabbedAt: [] }));
 on('reset', () => Object.assign(dir, { press: 0, stabTold: 0, quietT: 0, hpWas: 0, pityT: -99, grip: 0, idleT: 0, throws: [], fireAt: 0, fellAt: -9, ranAt: -9, clankAt: 0, thrownAt: -9, struckAt: -9, chargedAt: -9, sparkAt: -9, backAt: 0, edgeT: 0, needT: 0, helpAt: 40, aloneT: 0 }));
 // ── what a mistake costs (docs/FIGHT.md, 2b)
 // Whoever only runs has them close in behind him: every 12 seconds without a blow or a ring they come one row nearer. A flag that was let fill: the same.
@@ -82,12 +82,12 @@ on('ringblast', (b) => {
 });
 // They learn. The third ring in a row on the same spot, and every further one there, brings a rain of arrows on it: one ring is no place to live in.
 // Seen two seconds before, as wide as his ring; whoever goes on to the next spot has nothing to fear. Not in the first minute, not round a giant, a captain or an order
-const HAUNT = { from: 60, sec: 24, near: 7.5, dur: 2.2, hit: 34 };
+const HAUNT = { from: 60, sec: 24, near: 7.5, wide: 13, dur: 2.2, hit: 34 };
 const haunt = { x: 0, z: 0, n: 0, t: -99 };
 on('reset', () => Object.assign(haunt, { n: 0, t: -99 }));
 on('ringblast', (b) => {
   if (b.soft || state !== 'play') return;
-  const same = run - haunt.t < HAUNT.sec && hypot(b.cx - haunt.x, b.cz - haunt.z) < HAUNT.near;
+  const same = run - haunt.t < HAUNT.sec && hypot(b.cx - haunt.x, b.cz - haunt.z) < (SAME.n > SAME.free ? HAUNT.wide : HAUNT.near); // turning on and on in small rings is one spot, too
   haunt.n = same ? haunt.n + 1 : 1;
   haunt.t = run;
   // it wanders with him only a little: small steps in one direction are leaving, too
@@ -112,16 +112,17 @@ on('ringblast', (b) => {
   save.set('foes.spot', save.get('foes.spot', 0) + 1);
   say('They know this place', 'Draw your next ring somewhere else.');
 });
-// Whoever only stands there is found by the archers: a red circle on the spot, arrows, and the next one.
+// Whoever stays on one spot, fighting or not, is found by the archers: a red circle on the spot, arrows, and the next one.
 // Four metres of his own way and it is over; being thrown is not walking. From then on nothing eases his fall either: `rooted()` is asked by gentle() and by the pity below.
 // Never while his place at a giant is golden, nor before he has looked round: 6 s, and in the very first lesson of all until he has drawn a ring, 40 s at most
 const ROOTS = { sec: 4, far: 4, gap: 2.7, dur: 1.5, r: 3.6, hit: 36 };
 const roots = { x: 0, z: 0, t: 0, next: 0 };
 on('reset', () => Object.assign(roots, { x: 0, z: 0, t: 0, next: 0 }));
-const rooted = () => roots.t > ROOTS.sec;
-on('struck', (s) => s.hits && (roots.t = max(0, roots.t - 0.25))); // whoever fights on the spot is found a little later
+const rooted = () => roots.t > ROOTS.sec,
+  planted = () => roots.t > ROOTS.sec / 2; // two seconds on one spot: his blows wake no weapons there (weapons/weapons.js)
 function stepRoots(h, dt) {
   if (h.thrown > 0 || h.down > 0) return void ((roots.x = h.x), (roots.z = h.z), (roots.t += dt));
+  if (!h.going && !(h.dash > 0)) Object.assign(roots, { x: h.x, z: h.z }); // nobody steers him: what his blows carry him is no walking
   if (hypot(h.x - roots.x, h.z - roots.z) > ROOTS.far) return void Object.assign(roots, { x: h.x, z: h.z, t: 0, next: 0 });
   if (goldenNow() || still() || run < (rookie() && !save.get('best.pit.kills', 0) && !NEW.rings ? 40 : 6)) return void (roots.t = min(roots.t, ROOTS.sec - 1));
   roots.t += dt;
@@ -163,12 +164,12 @@ function shieldsAt(x, z, r = 1.2) {
 // Each of them can be seen: he thrusts, red cuts come from him, the bar at the hero's feet jumps. Event: stab { x, z, n } (n: the how manieth in a row)
 // The ring at his feet turns red on the side it will come from, `STABBING.warn` seconds before (weapons/dash.js): whoever gets out of there or dashes is not hit.
 const STAB = 5; // health at least: stabs are few, each comes from a man one sees, and each costs so much that it is noticed
-const STABBING = { warn: 0.4, gap: 0.6, most: 9, many: 3, sec: 3 }; // seconds of warning, from one to the next; they come slowly, so in the thick of them each one costs up to `most`
+const STABBING = { warn: 0.3, gap: 0.42, most: 15, many: 3, sec: 3 }; // seconds of warning, from one to the next; in the thick of them each one costs up to `most`: whoever is caught has about three seconds
 function stabs(h, dt) {
   h.jolt = max(0, (h.jolt || 0) - dt * 5);
   if (!h.cont || h.inv > 0 || h.dash > 0) return void ((h.spear = null), (h.owe = max(0, (h.owe || 0) - dt * 0.3)));
   h.owe = min(STABBING.most, (h.owe || 0) + min(h.cont, 9) * dt * bite());
-  if (h.owe < STAB || run - (h.stabAt ?? -9) < STABBING.gap - STABBING.warn) return;
+  if (h.owe < STAB || run - (h.stabAt ?? -9) < (STABBING.gap - STABBING.warn) * (rookie() ? 2.5 : 1)) return;
   const can = (i) => st[i] === 1 && !dead[i] && !(daze[i] > 0) && low[i] <= 0.5,
     w = h.spear;
   let b = -1,
@@ -178,7 +179,7 @@ function stabs(h, dt) {
     if (b >= 0) h.spear = { a: atan2(px[b] - h.x, pz[b] - h.z), t: 0 };
     return; // or nobody is there whom one could see
   }
-  if ((w.t += dt) < STABBING.warn) return;
+  if ((w.t += dt) < STABBING.warn * (rookie() ? 1.4 : 1)) return; // whoever is new sees it a little longer
   h.spear = null;
   // whoever stands there now, on that side
   near(h.x, h.z, 2.2, (i, dx, dz, d) => can(i) && dx * sin(w.a) + dz * cos(w.a) > d * 0.5 && R() * ++n < 1 && (b = i));
@@ -210,6 +211,7 @@ function stabs(h, dt) {
     vz[b] += z * 4;
   }
   for (let q = 0; q < 6; q++) part(h.x - x * 1.3, 1.1, h.z - z * 1.3, x * (6 + 2.5 * q), 0, z * (6 + 2.5 * q), 0.2, 0.12, 0, 0, 0, 6, 0.6, 0.25, 0.5);
+  h.stabbed = { a: atan2(-x, -z), at: run }; // drawn by weapons/dash.js
   hitHero(cost);
   emit('stab', { x: h.x - x, z: h.z - z, n: h.stabs });
 }
@@ -313,9 +315,9 @@ function stepSurge(dt) {
   if (dir.main || giants.some((g) => g.alive)) return void (w.t = min(w.t, w.sec * 0.6));
   if (w.t < w.sec || (w.up && busy && w.t < w.sec + 14)) return;
   Object.assign(w, { up: !w.up, t: 0 });
-  w.sec = w.up ? 25 + R() * 10 - 5 * dir.mercy : 8 + R() * 2 + 3 * dir.mercy;
+  w.sec = w.up ? 25 + R() * 10 - 5 * dir.mercy : 5 + 3 * dir.mercy;
   if (!w.up && run < 60) w.sec = 5; // the first one is short: he has not done much yet
-  if (!w.up) SCENE.breath({ sec: w.sec, by: 5 });
+  if (!w.up) SCENE.breath({ sec: w.sec });
   emit('surge', { up: w.up, sec: w.sec });
 }
 // The end of a giant: everything else holds its breath, from the moment his heart burns for the last time until 5 seconds after his fall.
@@ -375,13 +377,13 @@ on('clap', (f) => {
   if (abs(x * sin(a) + z * cos(a)) > f.len + 0.5 || abs(x * sin(f.a) + z * cos(f.a)) > 1.7 - INSIDE) return;
   heavy(HEAVY.jaws[0], hero.x - sin(f.a) * 2, hero.z - cos(f.a) * 2, HEAVY.jaws[1], struckBy(f, 'charge'));
 });
-// ── the army answers whoever plays well (dir.keen) with what it can do besides running straight at him: an arrowhead, two lines that clap together, a
+// ── the army does more than run straight at him, and more often against whoever plays well (dir.keen): an arrowhead, two lines that clap together, a
 // column round him; where the night has them also archers and riders. One after the other, never beside a side that runs or in a breath; on the stage
 // of the last giant only the arrowhead, and he waits for it (armyFirst).
-const ANSWER = { from: 60, keen: 0.3, slow: 17, fast: 7, last: '' };
+const ANSWER = { from: 60, slow: 24, fast: 7, last: '' };
 on('reset', () => (dir.answerT = 4));
 function stepAnswer(dt) {
-  if (night.kind !== 'night' || run < ANSWER.from || dir.keen < ANSWER.keen) return;
+  if (night.kind !== 'night' || run < ANSWER.from) return;
   if (!dir.surge.up || dir.backT > 0 || dir.wallT > 0 || dir.giantT > 0 || still() || (!dir.main && giants.some((g) => g.alive)) || giants.some((g) => g.alive && (g.mode === 'rise' || (g.blow && !g.blow.landed) || giantOpen(g))) || dir.captain?.duel) return void (dir.answerT = max(dir.answerT, 2.5));
   if ((dir.answerT -= dt) > 0) return;
   const can = [['wedge', { n: 66 }], ['wedge', { n: 45, two: 1 }], ['jaws', { w: 22 }], ['stream', { n: 170 }]];
@@ -452,7 +454,7 @@ function laneNear(from, to) {
 // Whoever cuts himself a hole in time has nobody near enough to stab. While he strikes the spears in his back count (weapons/mistakes.js), not these
 function stepInside(dt) {
   const h = hero,
-    f = drills.find((f) => f.kind === 'host' && f.mode === 1 && !f.gone && f.n > 40 && abs(h.x - f.x) < 4.3 && abs(h.z - f.z) < 4.3),
+    f = drills.find((f) => f.kind === 'host' && f.mode === 1 && !f.gone && f.n > 40 && toHero(f) < 4.8),
     round = () => {
       let n = 0;
       near(h.x, h.z, 1.9, (i) => fm[i] === f.id && st[i] === 1 && !dead[i] && !(daze[i] > 0) && n++);

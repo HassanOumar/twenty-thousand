@@ -10,6 +10,11 @@
 const row = { n: 0, lost: 0, hp: 0 }; // rings in a row, health lost since the last one
 const RUNON = { least: 120, far: 4.5, more: 4 }; // so many inside; metres of the first wave and of the second one beyond it
 const ROW = { least: 40, scratch: 7, most: 8 }; // a ring counts from 40 broken; the row ends with the 8th health point lost
+// small rings one after the other, nothing else in between: the crowd knows them by now, and from the fourth on each reaches less far. A dash
+// through somebody, a larger ring or a few seconds without one, and the next is as strong as ever
+const SAME = { small: 7.5, sec: 9, free: 3, less: 0.45, most: 1.8, n: 0, t: -99 };
+on('reset', () => Object.assign(SAME, { n: 0, t: -99 }));
+on('through', () => (SAME.n = 0));
 let feast = null, // { x, z, r, t }: the wave of a great ring
   hush = { t: 0, k: 1 }; // slow motion: so many seconds on the clock of the player, so slow
 
@@ -25,7 +30,7 @@ function blocksIn(b) {
     if (inRing(b.poly, px[i], pz[i])) q[1]++;
   });
   let n = 0;
-  for (const [a, i] of all.values()) if (i >= 40 && i > a * 0.88) n++;
+  for (const [a, i] of all.values()) if (i >= 40 && i > a * 0.85) n++;
   return n;
 }
 // 1 = a circle, 0.79 = a square. Measured on every second metre, so that a trembling hand costs nothing
@@ -59,6 +64,8 @@ on(
     b.whole = blocksIn(b);
     b.round = b.area > 40 && roundness(b) > 0.87;
     b.row = min(ROW.most, row.n);
+    SAME.n = b.R < SAME.small && run - SAME.t < SAME.sec ? SAME.n + 1 : 0;
+    SAME.t = run;
     b.three = run - lately.blow < 6 && run - lately.dash < 6 && countIn(b.poly, b.cx, b.cz, b.R) >= FAULT.few;
     if (b.three) {
       lately.blow = lately.dash = -99;
@@ -67,6 +74,7 @@ on(
       emit('three', { b });
     }
     grow(b, 0.6 + (b.round ? 1 : 0) + 0.35 * b.row + shop.adds('wide')); // those who stand on the line itself are always caught
+    if (SAME.n > SAME.free) grow(b, -min(SAME.most, SAME.less * (SAME.n - SAME.free)));
     b.mul *= 1 + 0.2 * b.whole + (b.round ? 0.15 : 0) + 0.08 * b.row;
   },
   -20,
@@ -179,7 +187,7 @@ on('reset', () => {
 const FEAST = { slow: 0.5, v: 46, far: 130 }; // seconds of slow motion on the clock of the player, speed of the wave, how far it runs
 function startFeast(b) {
   feast = { x: b.cx, z: b.cz, r: b.R, t: 0 };
-  slowly(FEAST.slow, 0.38);
+  if (shownSlow(b)) slowly(FEAST.slow, SHOWN.pace);
   hero.inv = max(hero.inv, 0.5);
   snd.play?.('feast', { x: b.cx });
   emit('feast', { n: b.kills, b });

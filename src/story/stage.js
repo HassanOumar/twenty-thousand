@@ -12,7 +12,13 @@
 //   P.push(x, y, turn, sx, sy) … P.pop()   things that belong together
 //   P.fill(points, o)     a flat shape   { ink, ink2: ink at its foot, col, k: how strong, a, a2: covering at its foot, key: outline group (0 none), part: how much has flowed in, body, line, soft }
 //   P.stroke(points, o)   a brush stroke, points [x, y, w]   { w, col, k, a, part: how much is painted, dry, seed }
+//     flat: painted onto what is there already, without an outline of its own     tint: [[x, y, rx, ry, col, k, soft, how], …]  soft patches that end with the shape:
+//     how = 'mul' (shade, a blush), 'over' (thick colour), 'add' (light); soft 0 to 1, below 0 everything outside of the patch is painted
+//     feather: the edge fades out over this length (for a flat shape)
 //   P.wash(x, y, rx, ry, col, k, o)   a wet patch of colour      P.glow(x, y, r, col, k)   light      P.spark(x0, y0, x1, y1, w, col, k)   a streak of fire
+//   P.soft(x, y, rx, ry, col, k, { how, soft })   the same soft patch without a shape: mist, smoke, a shadow on the ground
+//   P.sees(x, y, r)                   is it in the picture at all
+//   P.near()                          how large a length of 1 is in the picture just now (the picture is 9 high): who is large gets finer strokes
 //   P.flood = [[x, y, r, v], …]       inside the circle there is v colour (0 to 1), P.hue is the rest: so colour runs out of a picture and comes back
 //   P.lamps = [[x, y, r, col, k], …]  light on paper and figures
 //   P.world(k), P.hole(x, y, r, soft) the real battlefield under the paper, seen through a hole that opens like wet ink; P.lead(f) moves its camera
@@ -54,22 +60,24 @@ const stage = (() => {
       `in vec4 A,B,C,D;in vec2 N;uniform vec4 uCam,uFl[8],uLa[6];uniform vec3 uLc[6],uLine2;uniform float uHue,uMul;uniform int uFn,uLn;out vec4 o;
  float only(vec2 s,float k);float hueAt(vec2 s){float h=uHue,n=texture(uDet,s*.09).r-.5,m=texture(uDet,s*.31+.4).b-.5;for(int i=0;i<uFn;i++){vec4 f=uFl[i];float d=length(s-f.xy)+n*1.9+m*.7;h=mix(h,f.w,1.-smoothstep(f.z-.35,f.z+.15,d));}return h;}
  float only(vec2 s,float k){return k>1.5?k-2.:hueAt(s)*k;} // colour that does not run away is sent with 2 more
- vec3 lamp(vec2 s){vec3 l=vec3(0);for(int i=0;i<uLn;i++){vec4 f=uLa[i];vec2 d=s-f.xy;float r=length(d)/f.z;l+=uLc[i]*f.w*(exp(-r*r*2.6)*.75+exp(-r*r*14.)*.5);}return l;}
+ vec3 lamp(vec2 s){vec3 l=vec3(0);for(int i=0;i<uLn;i++){vec4 f=uLa[i];vec2 d=s-f.xy;float r=length(d)/f.z;l+=uLc[i]*f.w*(exp(-r*r*2.6)*.75+exp(-r*r*14.)*.5);}return l/(1.+.38*max(l.r,max(l.g,l.b)));}
+ // light lies on the paper as fine dust: its grain is equally fine however near the camera is
+ float dust(vec2 s){float l=log2(max(4.5/uCam.w,.05)),f=exp2(floor(l));return mix(texture(uDet,s*.62*f).b,texture(uDet,s*1.24*f).b,l-floor(l));}
  void main(){float kind=D.x,part=D.y,opt=D.z,u=B.x,v=B.y,ink=B.z,al=B.w,g;vec2 q=A.zw,s=uCam.xy+N*uCam.zw;vec4 n=texture(uDet,q*.31),w=texture(uDet,q*.047+.3);vec3 c;
- if(kind<.5){c=sheet(q*2.6,g);c=inkOn(c,ink);c+=lamp(s)*(.30+.55*g);o=vec4(c,1);return;}
+ if(kind<.5){c=sheet(q*2.6,g);c=inkOn(c,ink);c+=lamp(s)*(.36+.36*dust(s)+.08*g);o=vec4(c,1);return;}
  if(kind<1.5){ // a flat shape: paper of its own, a wash of ink, a pigment
   if(part<1.)al*=smoothstep(0.,.10,part*1.32-u*.8-n.r*.42);
   if(al<.004)discard;
   float h=only(s,C.a),ca=C.a>1.5?C.a-2.:C.a;vec3 b=mix(sheet(q*2.6+3.,g),uLite*(.86+.28*n.b),uNit*max(opt,0.));vec3 p=C.rgb*(.88+.24*n.b);
   b=mix(b,mix(b*p*1.12,p,clamp(uEdge*.5+uNit*.75+.25,0.,1.)),h);
   float lum=dot(C.rgb,vec3(.3,.6,.1)),d=ink*mix(1.,.55+.8*w.r+.35*(n.r-.5),uWash)+(ca-h)*(1.-lum)*.42;
-  c=inkOn(b,d)+(opt<0.?vec3(0):lamp(s)*(.28+.5*b)*(1.-.35*clamp(d,0.,1.)));o=vec4(c*al,al);return;}
+  c=inkOn(b,d)+(opt<0.?vec3(0):lamp(s)*(.10+.22*dust(s)+.5*b)*(1.-.35*clamp(d,0.,1.)));o=vec4(c*al,al);return;}
  if(kind<2.5){ // a stroke
   float S=D.w,r=abs(v);vec4 m=texture(uDet,vec2(S*.046,v*.085+floor(S*.01)*.37)),e=texture(uDet,q*.29);
   al*=smoothstep(1.,.74,r+(e.r-.5)*.75);float f=opt*(.3+.7*u);al*=1.-smoothstep(.70-.46*f,.80-.34*f,m.b)*min(1.,f*2.2);
   al*=smoothstep(0.,.03,part*1.06-u-m.b*.05);if(al<.01)discard;
   float h=only(s,C.a),ca=C.a>1.5?C.a-2.:C.a;c=mix(uLine2,C.rgb*(.86+.28*m.b),h);c=mix(c,mix(uPap,uLine2,.62),(ca-h)*.55);c+=lamp(s)*.22;o=vec4(c*al,al);return;}
- if(kind<3.5){float r=length(vec2(u,v));float k=max(exp(-r*r*4.)-.0183,0.)*al;o=vec4(C.rgb*k,0);return;}
+ if(kind<3.5){float r=length(vec2(u,v));float k=max(exp(-r*r*4.)-.0183,0.)*al*(.76+.48*dust(s));o=vec4(C.rgb*k,0);return;}
  if(kind<4.5){ // a streak of fire: by day wet pigment, at night light
   float x=1.-abs(v),y=u;float k=smoothstep(.0,.55,x)*smoothstep(0.,.12,y)*(.25+.75*y);k*=al;float hot=pow(max(x,0.),3.)*y;
   vec3 day=C.rgb*(.92-.1*n.b);o=mix(vec4(day*min(k*1.5,1.),min(k*1.5,1.)),vec4((C.rgb*1.25+hot*.5)*k,k*.35),uNit);return;}
@@ -79,7 +87,10 @@ const stage = (() => {
   float m=in1*(.55+.45*rim+.5*(tt.r-.45))*al*hueAt(s);m=clamp(m,0.,1.);if(m<.004)discard;
   if(uMul>.5)o=vec4(mix(vec3(1),C.rgb*1.06,m*.9),1);else{m*=.72;o=vec4(C.rgb*(.62+.4*tt.b)*m,m);}return;}
  if(kind<6.5){float k=(1.-v)*(1.-v)*(.6+.8*n.r)*al;o=vec4(mix(uInk,C.rgb,C.a)*k,k);return;} // ink that has gathered along an edge
- o=vec4(C.rgb*al,al*C.a);}`,
+ if(kind<7.5){o=vec4(C.rgb*al,al*C.a);return;}
+ // a soft patch: a breath of colour, shade or light whose edge is only grain
+ float r=length(vec2(u,v))+(n.b-.5)*.16+(w.r-.5)*.14,m=opt<0.?smoothstep(1.+opt,1.,r):1.-smoothstep(1.-opt,1.,r);m*=al*(.80+.40*dust(s))*min(1.,part);if(m<.003)discard;m=min(m,1.);
+ vec3 y=D.w>1.5?uInk:mix(vec3(dot(C.rgb,vec3(.3,.6,.1))),C.rgb,only(s,C.a));o=uMul>.5?vec4(mix(vec3(1),y,m),1):D.w>.5&&D.w<1.5?vec4(y*m,0):vec4(y*m,m);}`,
   );
   const vb = gl.createBuffer(),
     ib = gl.createBuffer(),
@@ -208,8 +219,20 @@ const stage = (() => {
     strokeNo = 0,
     worldK = 0,
     hole = null;
+  let zoom = 1;
   const P = {
-    cam: { x: 0, y: 0, z: 1 },
+    cam: {
+      x: 0,
+      y: 0,
+      get z() {
+        return zoom;
+      },
+      // the size of the present layer goes with it at once, not only in the next picture
+      set z(v) {
+        zoom = v;
+        P.layer(depth);
+      },
+    },
     flood: [],
     lamps: [],
     hue: 1,
@@ -254,6 +277,18 @@ const stage = (() => {
     // a place in the present group, on the paper
     at: (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]],
     size: () => sqrt(abs(M[0] * M[3] - M[1] * M[2])),
+    near: () => P.size() * zs,
+    // is a thing at x, y in the picture, when it reaches r far? Who paints hundreds of things leaves out the others
+    sees(x, y, r = 0) {
+      const X = M[0] * x + M[2] * y + M[4],
+        Y = M[1] * x + M[3] * y + M[5],
+        q = r * P.size() * zs;
+      return abs((X - P.cam.x * depth) * zs) < hw + q && abs((Y - P.cam.y * depth) * zs) < hh + q;
+    },
+    // how many corners this picture has so far (MAXV at most)
+    get corners() {
+      return nv;
+    },
     paper(ink = 0, foot = ink) {
       lay('over', 0);
       const o = nv;
@@ -278,7 +313,8 @@ const stage = (() => {
         y0 = min(y0, e[1]);
         y1 = max(y1, e[1]);
       }
-      lay('over', key * (part < 1 ? sm(0.7, 1, part) : 1));
+      if (o.flat) lay('ink', 0);
+      else lay('over', key * (part < 1 ? sm(0.7, 1, part) : 1));
       const n0 = nv,
         iw = 1 / (x1 - x0 || 1),
         ih = 1 / (y1 - y0 || 1);
@@ -288,6 +324,8 @@ const stage = (() => {
         put(e[0], e[1], u, 0, lerp(ink, ink2, f), lerp(a, a2, f), c, (P.pure || o.pure) && k ? k + 2 : k, 1, part, body, 0);
       }
       for (let i = 0; i < t.length; i++) I1[ni++] = n0 + t[i];
+      if (o.tint) for (const e of o.tint) patch(q, t, e, a, part, o.pure);
+      if (o.feather) feather(q, o.feather, a, c, k);
       if (o.rim) rim(q, o.rim, (o.rimA ?? 0.5) * a * sm(0.5, 1, part));
       if (o.line) {
         const l = q.concat([q[0]]);
@@ -340,6 +378,17 @@ const stage = (() => {
       for (const [u, v] of CORNERS)
         put(x + u * rx, y + v * ry, u, v, 0, k, c, 1, 5, o.part ?? 1, o.edge ?? 0.12, (abs(o.seed ?? x * 1.7 + y * 3.1) % 7) + 7);
       quad(n0);
+    },
+    soft(x, y, rx, ry, col = 'ink', k = 0.5, o = {}) {
+      if (!zs || k <= 0.003) return;
+      patch(
+        CORNERS.map(([u, v]) => [x + u * rx, y + v * ry]),
+        [0, 1, 2, 0, 2, 3],
+        [x, y, rx, ry, col, k, o.soft ?? 1, o.how || 'over'],
+        1,
+        1,
+        o.pure,
+      );
     },
     glow(x, y, r, col = 'fire', k = 1) {
       if (!zs || k <= 0.003 || nv > MAXV - 9) return;
@@ -425,6 +474,38 @@ const stage = (() => {
   function strip(o) {
     for (const k of [-2, -1, 0, -1, 1, 0]) I1[ni++] = o + k;
   }
+  // a soft patch, seen only inside the outline q with the triangles t
+  function patch(q, t, [x, y, rx, ry, col = 'ink', k = 0.5, soft = 0.9, how = 'mul'], a, part, pure) {
+    if (k <= 0.003 || nv + q.length > MAXV - 9 || ni + t.length > MAXI - 9) return;
+    lay(how === 'mul' ? 'mul' : 'ink', 0);
+    const n0 = nv,
+      c = rgb(col),
+      h = P.pure || pure || col === 'ink' ? 3 : 1;
+    for (const e of q) put(e[0], e[1], (e[0] - x) / rx, (e[1] - y) / ry, 0, k * a, c, h, 8, part, soft, how === 'add' ? 1 : how === 'over' && col === 'ink' ? 2 : 0);
+    for (let i = 0; i < t.length; i++) I1[ni++] = n0 + t[i];
+  }
+  // the edge of a shape fades out over w, as a shadow does or something in mist
+  function feather(q, w, a, c, k) {
+    const n = q.length;
+    if (nv + n * 2 > MAXV - 9 || ni + n * 6 > MAXI - 9) return;
+    let A = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) A += q[j][0] * q[i][1] - q[i][0] * q[j][1];
+    const sg = A > 0 ? 1 : -1,
+      own = c === TINT.ink ? 2 : 0, // the ink of the place
+      n0 = nv;
+    lay('ink', 0);
+    for (let i = 0; i <= n; i++) {
+      const b = q[(i + n - 1) % n],
+        e = q[i % n],
+        f = q[(i + 1) % n],
+        dx = f[0] - b[0],
+        dy = f[1] - b[1],
+        l = hypot(dx, dy) || 1;
+      put(e[0], e[1], 0, 0, 0, a, c, k + 2, 8, 1, 1, own);
+      put(e[0] + (dy / l) * w * sg, e[1] - (dx / l) * w * sg, 0, 1, 0, a, c, k + 2, 8, 1, 1, own);
+      if (i) strip(n0 + i * 2);
+    }
+  }
   // ink that gathers inside the edge of a shape
   function rim(q, w, a) {
     let A = 0;
@@ -482,7 +563,7 @@ const stage = (() => {
     now.draw(P, T, DT);
     const S = lookNow(),
       cm = [P.cam.x, P.cam.y, hw / P.cam.z, hh / P.cam.z],
-      over = worldK > 0 || leaving >= 0; // the battle is seen below the page
+      over = worldK > 0 || leaving >= 0 || coming >= 0; // the battle is seen below the page
     if (worldK > 0 && leaving < 0) {
       battle(DT, 1);
       if (hole && hole[2] > 2.6) return;
@@ -621,11 +702,17 @@ const stage = (() => {
   function write(text, o = {}) {
     const e = document.createElement('div'),
       dark = !o.slip && (o.dark ?? mood.nit > 0.45),
-      s = Math.round((o.size || 46) * wordSize()),
-      at = o.at || [0.5, 0.86];
-    let wait = 0;
-    e.innerHTML = text
-      .split('|')
+      at = o.at || [0.5, 0.86],
+      lines = text.split('|');
+    let s = Math.round((o.size || 46) * wordSize()),
+      wait = 0;
+    // held upright the picture is a band in the middle: words in ink on a light thing in it stay there, all others have the whole width above or below it
+    const within = phone.up && o.dark === false && at[1] > 0.3 && at[1] < 0.8,
+      wide = innerWidth * (within ? 0.46 : 1) - (o.slip ? 60 : 30);
+    if (within) s = Math.round(s * 0.74);
+    if (phone.up) lines.splice(0, 9, ...lines.flatMap((l) => paper.fold(l, s, wide)));
+    if (phone.up) s = Math.round(s * min(1, wide / max(...lines.map((l) => brush.width(l, s)))));
+    e.innerHTML = lines
       .map((l) => {
         const h = paper.word(l, s, {
           time: 300 + l.length * 26,
@@ -646,6 +733,12 @@ const stage = (() => {
       paper.under(e, { seed: text.length, tear: 5, shadow: 0.35 });
     }
     paper.wordsIn(e);
+    if (phone.up) {
+      const h = e.offsetHeight / 2,
+        y = within ? 0.5 + ((at[1] - 0.5) * 4.5) / hh : at[1];
+      e.style.left = within ? at[0] * 100 + '%' : '50%';
+      e.style.top = clamp(innerHeight * y, h + 56, innerHeight - h - max(64, footRoom())) + 'px';
+    }
     return e;
   }
   // ── a strip in the middle of the night lies where he is not: never over him, nor over red ground near him. With a giant about the camera
@@ -711,7 +804,8 @@ const stage = (() => {
         r = (thumb?.width ? thumb.left : innerWidth) - gap - (w * small) / 2,
         low = fuse.top - 0.7 * gap - (h * small) / 2,
         big = at[1] > 0.7 && giants.some((g) => g.alive),
-        spots = [
+        foot = innerHeight - footRoom() - h / 2,
+        spots = phone.up ? [foot, innerHeight * 0.7, innerHeight * 0.26].map((y) => [innerWidth / 2, y, 1]) : [
           ...(big ? [] : [[at[0] * innerWidth, at[1] * innerHeight, 1]]),
           // the corner away from him first
           ...(onScreen(hero.x, 0, hero.z)[0] > innerWidth * 0.55 ? [l, r] : [r, l]).map((x) => [x, low, small]),
@@ -758,6 +852,8 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
     box = document.createElement('div');
     box.id = 'tale';
     document.body.appendChild(box);
+    // the phone was turned: the sentence is written once more, for the new width
+    addEventListener('resize', () => now && phone.small && (wordOn = -1));
   }
 
   // ── playing a scene
@@ -768,11 +864,13 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
     cue = 0,
     done = null,
     leaving = -1, // seconds since the player wanted to go on
+    coming = -1, // seconds since the page began to flow in over the battle
     startAt = 0,
     lastT = 0,
     held = -1, // for tests: the clock stands at this second
     rush = null, // on the way to the next picture: { from, to, t }
-    press1 = 0; // since when a key is held down
+    press1 = 0, // a key is held down
+    long1 = 0; // so long already (ms), counted in pictures: a machine that stutters does not hold it
   const HOLD = 700; // so long (thousandths of a second) one holds a key to leave a scene of several pictures
   // pictures one after the other become one scene with one clock
   function bind(d) {
@@ -815,13 +913,18 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
     const { glsl, ground, wall, each } = style;
     setStyle(worn ? { ...places[home].style, glsl, ground, wall, each } : places[home].style);
   }
-  const LEAVE = 0.28;
+  const LEAVE = 0.28,
+    COME = 2.2; // so long a won battlefield goes over into the painted page: first it is only looked at, then the paper flows in over it
   const api = {
     said: false,
     auto: !(typeof navigator !== 'undefined' && navigator.webdriver), // hidden test browsers start without scenes; stage.auto = true brings them back
     P,
     get on() {
       return !!now;
+    },
+    // its last picture is fading out: nothing can be skipped any more
+    get leaving() {
+      return !!now && leaving >= 0;
     },
     // it runs while the night goes on: keys belong to the hero
     get soft() {
@@ -835,7 +938,7 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
     },
     // several pictures: 0 to 1, how long the key is held down already; -1 for a scene that any key ends
     get paged() {
-      return now?.pics ? (press1 ? clamp((performance.now() - press1) / HOLD, 0, 1) : 0) : -1;
+      return now?.pics ? (press1 ? clamp(long1 / HOLD, 0, 1) : 0) : -1;
     },
     // the next picture; after the last one the scene is over
     next() {
@@ -861,12 +964,14 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
       safe(() => paintPage(1));
       now = null;
       wear('');
+      const high = phone.up ? (fullW * 9) / 16 : fullH; // held upright: the band in the middle
       c.width = wide;
-      c.height = Math.round((wide * fullH) / fullW);
-      c.getContext('2d').drawImage(cv, 0, 0, fullW, fullH, 0, 0, c.width, c.height);
+      c.height = Math.round((wide * high) / fullW);
+      c.getContext('2d').drawImage(cv, 0, (fullH - high) / 2, fullW, high, 0, 0, c.width, c.height);
       return c;
     },
-    play(id, next) {
+    // gently: the page flows in over the battle instead of standing there at once
+    play(id, next, gently) {
       const d = { then: (f) => ((done = f), d) };
       if (!tales[id] || !hasScreen) {
         setTimeout(() => (next || done)?.(), 0);
@@ -882,6 +987,7 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
       T = 0;
       cue = 0;
       leaving = held = wordOn = -1;
+      coming = gently ? 0 : -1;
       done = next || null;
       startAt = performance.now();
       Object.assign(P.cam, { x: 0, y: 0, z: 1 });
@@ -924,7 +1030,7 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
     // at once: a quarter of a second, and the player is where he wanted to be
     skip() {
       if (!now || leaving >= 0) return;
-      if (now.soft) return end();
+      if (now.soft || coming >= 0) return end();
       leaving = 0;
       now.left?.();
       camLead = null;
@@ -953,6 +1059,7 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
       slow = 1;
     }
     now = done = curtain = hole = null;
+    coming = -1;
     name = '';
     wear('');
     worldK = 0;
@@ -967,6 +1074,13 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
     const t1 = performance.now();
     if (state === 'pause') dt = pages.at ? 0 : clamp((t1 - lastT) / 1000, 0, 0.05);
     lastT = t1;
+    if (coming >= 0) {
+      coming += dt || 1 / 60;
+      battle(dt, al);
+      paintPage(sm(0.25, 1, coming / COME));
+      if (coming >= COME) coming = -1;
+      return true;
+    }
     // a scene keeps to the music as long as that runs at about its usual pace
     DT = dt * (music.bpm > 80 && music.bpm < 104 ? music.bpm / 92 : 1);
     if (held >= 0) {
@@ -977,8 +1091,9 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
       T = lerp(rush.from, rush.to, sm(0, 0.34, rush.t));
       if (rush.t >= 0.34) rush = null;
     } else T += DT * (now.pace ? now.pace(T) : now.pics || now.live || !now.say?.some((q) => T > q[0] + 0.9 && T < q[1]) ? 1 : 0.62); // slower while there is something to read
-    if (press1 && performance.now() - press1 > HOLD) {
-      press1 = 0;
+    if (!press1) long1 = 0;
+    else if ((long1 += min(1000 / 20, (dt || 1 / 60) * 1000)) > HOLD) {
+      press1 = long1 = 0;
       api.leave();
     }
     if (!now.live) {
@@ -1011,6 +1126,7 @@ body.tale #hud,body.tale #air,body.tale #words,body.tale #touch,body.tale #title
       if (e.cancelable) e.preventDefault();
       if (performance.now() - startAt < 450) return;
       if (e.code === 'Escape') return api.leave();
+      if (coming >= 0) return; // the hands are still fighting
       if (e.type === 'pointerdown' && e.pointerType === 'touch') return; // the finger is heard as touchstart
       if (now.pics) return api.press(true);
       press1 = performance.now(); // still held when the next scene runs: leave them all

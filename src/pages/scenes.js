@@ -1,4 +1,5 @@
 // ───────── the six places (and the two nights beyond) as small paintings for the scroll, each in its own old technique.
+// They are caves (pages/caves.js paints the rock round them), and what looks like a land in them was made by hand: hills of board with struts behind them, a moon on a rope.
 // Every scene is written once and can be shown in three states: 0 a pale outline (not reached), 1 only ink, 2 with its colours (won).
 // Units: 1300 wide, 1000 high. The way of gunpowder comes in at the left at y 870 and leaves at the right at y 870.
 const PIGMENT = {
@@ -78,7 +79,9 @@ const scenes = (() => {
         g.globalAlpha = 1;
       },
       // a hill whose foot is lost in mist
+      // o.board: how high the ground is on which it stands as a painted board, with its struts. o.back: one sees it from behind
       hill(x0, x1, foot, high, col, alpha, o = {}) {
+        if (o.board) P.struts(x0, x1, foot, o.board);
         const p = [],
           s = o.seed ?? n++ * 3.1,
           m = 26;
@@ -94,7 +97,7 @@ const scenes = (() => {
           g.globalAlpha = alpha;
           v.addColorStop(0, c);
           v.addColorStop(0.45, c);
-          v.addColorStop(1, 'rgba(239,227,200,0)');
+          v.addColorStop(1, o.board ? c : 'rgba(239,227,200,0)');
           g.fillStyle = v;
           g.beginPath();
           g.moveTo(x0, foot);
@@ -104,8 +107,10 @@ const scenes = (() => {
           g.restore();
         }
         if (o.line !== 0) P.line(p.map((q, k) => [q[0], q[1], (k === 0 || k === m ? 0.2 : 0.5 + brush.n1(s + k * 0.7)) * 1]), o.line ?? 7, { col: o.edge || 'ink', dry: 0.6, alpha: o.lineAlpha ?? 0.9 });
+        if (o.board) P.line([[x0, foot, 0.6], [(x0 + x1) / 2, foot + 2, 1], [x1, foot, 0.6]], 6, { col: o.edge || 'ink', dry: 0.3 });
+        if (o.back) P.lattice(p, foot);
         // the folds of the rock
-        const folds = state === 0 ? 0 : (o.folds ?? 9);
+        const folds = state === 0 || o.back ? 0 : (o.folds ?? 9);
         for (let k = 0; k < folds; k++) {
           const i = 3 + ((r() * (m - 6)) | 0),
             a = p[i],
@@ -114,6 +119,64 @@ const scenes = (() => {
           P.line([[a[0], a[1] + 4, 0.7], [a[0] + side * l * 0.25, a[1] + l * 0.5, 1], [a[0] + side * l * 0.55, a[1] + l, 0.3]], P.rr(3, 7), { dry: 0.8, alpha: 0.4, col: o.edge || 'ink', fine: 1 });
         }
         return p;
+      },
+      // what holds a painted board: posts under it, and a prop on each side
+      struts(x0, x1, foot, ground) {
+        const n = max(2, Math.round((x1 - x0) / 120)),
+          o = { col: 'ochre', dry: 0.3 };
+        for (let k = 0; k <= n; k++) {
+          const x = lerp(x0 + 26, x1 - 26, k / n);
+          P.line([[x, foot - 8, 1], [x, ground, 1]], 10, o);
+          if (k < n) P.line([[x, k % 2 ? foot : ground, 0.8], [lerp(x0 + 26, x1 - 26, (k + 1) / n), k % 2 ? ground : foot, 0.8]], 6, { ...o, fine: 1 });
+        }
+        const l = (x1 - x0) * 0.2;
+        for (const [x, d] of [[x0, -1], [x1, 1]]) P.line([[x - d * l, foot - l * 1.15, 0.8], [x + d * 34, ground, 1]], 9, o);
+      },
+      // the back of a board: raw wood, nailed together
+      lattice(p, foot) {
+        const o = { col: 'clay', dry: 0.3 },
+          x0 = p[0][0],
+          x1 = p.at(-1)[0],
+          top = (x) => {
+            const k = clamp(((x - x0) / (x1 - x0)) * (p.length - 1), 0, p.length - 1.001),
+              i = k | 0;
+            return lerp(p[i][1], p[i + 1][1], k - i);
+          },
+          n = max(3, Math.round((x1 - x0) / 75)),
+          at = (k) => lerp(x0, x1, k / n);
+        for (let k = 1; k < n; k++) P.line([[at(k), top(at(k)) + 5, 1], [at(k), foot, 1]], 9, o);
+        for (let k = 1; k < n - 1; k++) {
+          const a = k % 2 ? at(k) : at(k + 1),
+            b = k % 2 ? at(k + 1) : at(k);
+          P.line([[a, foot - 4, 0.9], [b, top(b) + 12, 0.9]], 7, o);
+        }
+        for (const q of [0.3, 0.62]) {
+          const y = lerp(foot, min(...p.map((v) => v[1])), q),
+            l = p.filter((v) => v[1] < y);
+          if (l.length > 1) P.line([[l[0][0] + 4, y, 1], [l.at(-1)[0] - 4, y + 2, 1]], 9, o);
+        }
+      },
+      // from the ceiling
+      rope(x, y, w = 5) {
+        P.line([[x + 3, -60, 1], [x - 1, y * 0.5, 0.9], [x, y, 1]], w, { col: 'soot', dry: 0.15 });
+      },
+      // a sun or a moon: a round lamp on a rope, with a lid, ribs and a tassel
+      lamp(x, y, s, col, rib = 'ochre') {
+        P.rope(x, y - s);
+        const c = Array.from({ length: 40 }, (_, k) => [x + cos((k / 40) * TAU) * s, y + sin((k / 40) * TAU) * s]);
+        P.fill(c, col, 1);
+        // it is lit wherever one can go, also where all else is only ink
+        if (state === 1) {
+          g.fillStyle = '#ffedbd';
+          g.globalAlpha = 0.8;
+          g.fill();
+          g.globalAlpha = 1;
+        }
+        for (const q of [-0.62, 0, 0.62]) P.line(Array.from({ length: 9 }, (_, k) => [x + sin((k / 8) * PI) * s * q, y - cos((k / 8) * PI) * s * 0.97, 0.8]), max(3, s * 0.035), { col: rib, dry: 0.3, alpha: 0.65, fine: 1 });
+        P.line([...c, c[0]].filter((_, k) => k % 4 === 0), max(4, s * 0.06), { dry: 0.25 });
+        P.line([[x - s * 0.36, y - s * 0.97, 1], [x + s * 0.36, y - s * 0.97, 1]], s * 0.17, { dry: 0.1 });
+        P.line([[x - s * 0.24, y + s, 1], [x + s * 0.24, y + s, 1]], s * 0.13, { dry: 0.1 });
+        P.line([[x, y + s, 1], [x + 2, y + s * 1.34, 0.6]], s * 0.1, { col: 'vermilion', dry: 0.5 });
       },
       mist(x, y, w, h, alpha = 0.8) {
         if (!state) return;
@@ -163,6 +226,20 @@ const scenes = (() => {
         }
         g.restore();
       },
+      // a sack of paper snow, its mouth down
+      sack(x, y, s) {
+        for (const d of [-1, 1]) P.rope(x + d * 44 * s, y - 62 * s, 4);
+        P.fill(pts([[x - 50 * s, y - 66 * s], [x, y - 52 * s], [x + 50 * s, y - 66 * s], [x + 66 * s, y - 8 * s], [x + 38 * s, y + 40 * s], [x + 13 * s, y + 52 * s], [x - 13 * s, y + 52 * s], [x - 38 * s, y + 40 * s], [x - 66 * s, y - 8 * s], [x - 50 * s, y - 66 * s]]), '#cdb288');
+        // so full that it runs over
+        P.fill(Array.from({ length: 17 }, (_, k) => [x + lerp(-54, 54, k / 16) * s, y - (60 + 30 * sin((k / 16) * PI) + 7 * (k % 2)) * s]), 'snow');
+        P.line(Array.from({ length: 9 }, (_, k) => [x + lerp(-54, 54, k / 8) * s, y - (62 + 32 * sin((k / 8) * PI)) * s, 0.7]), 5, { col: 'soot', dry: 0.4, fine: 1 });
+        for (let k = 0; k < (state ? 9 : 0); k++) P.fill([[-6, -2], [1, -6], [6, 2], [-1, 6]].map(([a, b]) => [x + a + sin(k * 2.4) * (8 + k * 5), y + 66 * s + k * 17 + b]), 'snow');
+        P.line([[x - 50 * s, y - 66 * s, 1], [x - 66 * s, y - 8 * s, 1], [x - 38 * s, y + 40 * s, 1], [x - 13 * s, y + 54 * s, 1]], 6);
+        P.line([[x + 50 * s, y - 66 * s, 1], [x + 66 * s, y - 8 * s, 1.2], [x + 38 * s, y + 40 * s, 1], [x + 13 * s, y + 54 * s, 1]], 7);
+        P.line([[x - 28 * s, y - 40 * s, 0.4], [x - 34 * s, y, 1], [x - 16 * s, y + 34 * s, 0.4]], 5, { fine: 1, alpha: 0.6 });
+        P.line([[x + 24 * s, y - 44 * s, 0.4], [x + 30 * s, y - 6 * s, 1], [x + 14 * s, y + 34 * s, 0.4]], 5, { fine: 1, alpha: 0.6 });
+        P.line([[x - 21 * s, y + 50 * s, 1], [x + 21 * s, y + 50 * s, 1]], 9, { col: 'vermilion', dry: 0.1 });
+      },
       // a firework that has soaked into the paper
       bloom(x, y, s, col, alpha = 0.75) {
         if (state < 2) return;
@@ -182,11 +259,11 @@ const scenes = (() => {
     // black ink wash: ranks in their trenches, a pine, mountains lost in mist
     pit(P) {
       const { g, r } = P;
-      P.hill(620, 1010, 480, 300, 'grey', 0.34, { line: 3, lineAlpha: 0.35, folds: 3, seed: 3 });
-      P.hill(880, 1330, 520, 350, 'soot', 0.42, { line: 6, folds: 8, seed: 11 });
-      P.hill(380, 760, 500, 190, 'pale', 0.4, { line: 2, lineAlpha: 0.3, folds: 0, seed: 20 });
-      P.mist(760, 500, 420, 90, 0.95);
-      P.mist(1150, 520, 330, 70, 0.9);
+      P.lamp(...scenes.lamp.pit, 68, 'snow');
+      P.hill(620, 960, 440, 215, 'pale', 1, { line: 5, folds: 4, seed: 3, board: 505 });
+      P.hill(880, 1290, 462, 250, 'grey', 1, { line: 7, folds: 8, seed: 11, board: 530 });
+      // this one is seen from behind
+      P.hill(40, 360, 520, 210, 'ochre', 0.75, { line: 7, seed: 20, board: 590, back: 1 });
       // walls of earth between the ranks, running away from us
       const van = [700, 250],
         at = (u, v) => {
@@ -212,8 +289,9 @@ const scenes = (() => {
       P.bloom(745, 690, 58, 'rose');
       P.bloom(820, 760, 34, 'malachite');
       // the pine at the edge
-      P.line([[1192, 640, 1], [1170, 560, 0.9], [1188, 470, 0.7], [1130, 380, 0.55], [1100, 330, 0.3]], 26, { dry: 0.5 });
-      for (const [x, y, s] of [[1095, 322, 62], [1165, 372, 56], [1040, 372, 48], [1196, 455, 48], [1120, 440, 40]]) {
+      P.line([[1040, 668, 0.8], [1106, 640, 1], [1172, 672, 0.8]], 11, { col: 'ochre', dry: 0.2 });
+      P.line([[1102, 660, 1], [1080, 560, 0.9], [1098, 470, 0.7], [1040, 380, 0.55], [1010, 330, 0.3]], 26, { dry: 0.5 });
+      for (const [x, y, s] of [[1005, 322, 62], [1075, 372, 56], [950, 372, 48], [1106, 455, 48], [1030, 440, 40]]) {
         P.blob(x, y, s, s * 0.34, 'soot', 0.35);
         for (let k = 0; k < (P.state ? 26 : 7); k++) {
           const a = PI + r() * PI,
@@ -228,7 +306,7 @@ const scenes = (() => {
     river(P) {
       const { g, r } = P;
       const rock = (x0, x1, foot, high, a, b, seed) => {
-        const p = P.hill(x0, x1, foot, high, b, 0.95, { line: 5, edge: P.state === 2 ? 'gold' : 'ink', folds: 10, seed, rough: 6, sharp: 0.8 });
+        const p = P.hill(x0, x1, foot, high, b, 1, { line: 5, edge: P.state === 2 ? 'gold' : 'ink', folds: 10, seed, rough: 6, sharp: 0.8, board: foot + 62 });
         if (P.state) {
           g.save();
           g.beginPath();
@@ -240,12 +318,13 @@ const scenes = (() => {
           g.restore();
         }
       };
-      rock(700, 1060, 470, 320, 'azurite', 'jade', 5);
-      rock(940, 1330, 560, 420, 'malachite', 'jade', 9);
-      rock(-40, 270, 620, 300, 'malachite', 'jade', 14);
-      rock(190, 420, 610, 150, 'azurite', 'jade', 22);
-      P.mist(860, 500, 260, 50, 0.9);
-      P.mist(200, 620, 300, 40, 0.8);
+      P.lamp(...scenes.lamp.river, 62, 'snow');
+      rock(690, 1000, 440, 250, 'azurite', 'jade', 5);
+      // one hill is turned round: behind the paint there is only wood
+      P.hill(1040, 1290, 590, 300, 'ochre', 0.75, { line: 7, seed: 9, board: 668, back: 1 });
+      rock(850, 1130, 520, 270, 'malachite', 'jade', 9);
+      rock(30, 300, 600, 290, 'malachite', 'jade', 14);
+      rock(230, 440, 590, 150, 'azurite', 'jade', 22);
       // the river comes down from between the hills
       const bank = [[640, 500], [560, 560], [700, 625], [900, 690], [760, 770], [420, 830], [200, 990]],
         other = [[760, 990], [980, 850], [1180, 760], [1090, 660], [860, 590], [780, 540], [700, 498]];
@@ -358,21 +437,15 @@ const scenes = (() => {
           roof(x, b - h * 0.76, q * 1.16, h * 0.62);
         }
       };
-      if (P.state) {
-        // the round moon behind, a second lighter sheet of paper
-        g.globalAlpha = 0.3;
-        g.fillStyle = P.tone('ochre');
-        g.beginPath();
-        g.arc(905, 330, 165, 0, 7);
-        g.fill();
-        g.globalAlpha = 1;
-      } else P.line(Array.from({ length: 25 }, (_, k) => [905 + cos(k * 0.262) * 165, 330 + sin(k * 0.262) * 165]), 4);
+      P.lamp(...scenes.lamp.town, 98, 'leaf');
+      // the houses are paper: props hold them up from behind
+      for (const [x, y, d] of [[1190, 380, 1], [1172, 580, 1], [975, 400, -1], [285, 480, 1], [270, 650, 1], [80, 480, -1], [918, 560, 1], [502, 690, 1]]) P.line([[x, y, 0.9], [x + d * (800 - y) * 0.3, 806, 1]], 10, { col: 'ochre', dry: 0.25 });
       house(1090, 800, 270, 3, 1);
       house(180, 800, 250, 2, 2);
       house(430, 800, 190, 1, 4);
       house(830, 800, 210, 2, 3);
       // lanterns on their strings
-      const str = [[40, 330], [260, 440], [560, 470], [800, 380]];
+      const str = [[110, 180], [260, 400], [560, 460], [800, 380], [820, 40]];
       P.line(str.map((p) => [...p, 1]), 4, { col: red, dry: 0.1 });
       for (const [x, y, s] of [[210, 424, 30], [400, 470, 36], [585, 472, 32], [720, 424, 26]]) {
         const o = [];
@@ -445,9 +518,11 @@ const scenes = (() => {
     // almost empty paper, a little ink, snow
     wall(P) {
       const { g, r } = P;
-      P.hill(560, 1330, 640, 330, 'pale', 0.35, { line: 3, lineAlpha: 0.45, folds: 5, seed: 40, rough: 4 });
-      P.hill(-60, 520, 660, 190, 'pale', 0.28, { line: 2, lineAlpha: 0.35, folds: 2, seed: 44 });
-      P.mist(640, 650, 700, 90, 0.95);
+      P.lamp(...scenes.lamp.wall, 50, 'leaf');
+      P.hill(620, 1040, 560, 230, 'sky', 0.8, { line: 5, folds: 5, seed: 40, rough: 4, board: 640 });
+      P.hill(20, 420, 600, 160, 'sky', 0.6, { line: 4, folds: 2, seed: 44, board: 690 });
+      // where the snow comes from: sacks full of paper under the ceiling
+      for (const [x, y, s] of [[250, 330, 1], [640, 262, 1.12], [1050, 300, 0.95]]) P.sack(x, y, s);
       const way = [[-20, 760], [150, 700], [330, 712], [500, 640], [660, 560], [800, 540], [930, 450], [1060, 372], [1190, 372], [1330, 300]],
         hgt = (k) => lerp(74, 26, k / 9);
       const top = way.map((p, k) => [p[0], p[1] - hgt(k)]);
@@ -498,8 +573,10 @@ const scenes = (() => {
       }
       if (P.state) {
         for (let k = 0; k < 170; k++) {
-          const x = r() * 1300,
-            y = r() * 900,
+          // most of it under the sacks, wider the lower it has come
+          const q0 = r(),
+            y = 360 + 540 * q0,
+            x = k % 4 ? [250, 640, 1050][k % 3] + (r() - 0.5) * (90 + 420 * q0) : r() * 1300,
             q = P.rr(1.6, 5);
           g.globalAlpha = 0.95;
           g.fillStyle = PIGMENT.snow;
@@ -526,17 +603,15 @@ const scenes = (() => {
           g.globalAlpha = 0.085;
           g.fillStyle = P.tone(k < 4 ? 'sky' : 'ochre');
           g.beginPath();
-          g.rect(0, 0, 0, 0);
           const y = 690 - k * 52;
-          g.moveTo(60, y);
-          for (let x = 60; x <= 1240; x += 40) g.lineTo(x, y - 60 + 5 * brush.n1(x * 0.02 + k * 9));
-          g.lineTo(1240, 720);
-          g.lineTo(60, 720);
+          g.moveTo(-40, y);
+          for (let x = -40; x <= 1340; x += 40) g.lineTo(x, y - 60 + 5 * brush.n1(x * 0.02 + 4 + k * 9));
+          g.lineTo(1340, 720);
+          g.lineTo(-40, 720);
           g.fill();
         }
       g.globalAlpha = 1;
-      const sun = Array.from({ length: 40 }, (_, k) => [980 + cos((k / 40) * TAU) * 92, 330 + sin((k / 40) * TAU) * 92]);
-      P.fill(sun, 'vermilion', 0.92);
+      P.lamp(...scenes.lamp.harbour, 84, 'vermilion', 'leaf');
       const swell = (y, a, col, seed, alpha = 1) => {
         const p = [];
         for (let x = -10; x <= 1310; x += 20) p.push([x, y - a * sin(x * 0.0062 + seed) - a * 0.35 * sin(x * 0.017 + seed * 2)]);
@@ -595,9 +670,25 @@ const scenes = (() => {
         g.fill();
         g.stroke();
       }
-      swell(846, 14, 'indigo', 4.1);
-      for (let k = 0; k < 7; k++) claw(120 + k * 190 + P.rr(-30, 30), 842, -1.5 + r() * 0.5, 30);
-      if (P.state) P.line([[20, 962, 1], [600, 955, 0.9], [1280, 964, 1]], 34, { col: 'indigo', dry: 0.95 });
+      swell(836, 14, 'indigo', 4.1);
+      for (let k = 0; k < 7; k++) claw(120 + k * 190 + P.rr(-30, 30), 832, -1.5 + r() * 0.5, 30);
+      // the sea is cloth: it runs over wooden rollers, and on each side a crank turns it
+      P.fill([[-10, 872], [1310, 872], [1310, 970], [-10, 970]], 'soot');
+      for (let k = 0; k < 14; k++) {
+        const x = 46 + k * 94,
+          c = Array.from({ length: 16 }, (_, q) => [x + cos((q / 16) * TAU) * 40, 912 + sin((q / 16) * TAU) * 40]);
+        P.fill(c, 'ochre');
+        P.line([...c.filter((_, q) => q % 2 === 0), c[0]], 7, { dry: 0.15 });
+        P.line([[x - 14, 912 - 14, 1], [x + 14, 912 + 14, 1]], 6, { fine: 1 });
+        P.line([[x - 14, 912 + 14, 1], [x + 14, 912 - 14, 1]], 6, { fine: 1 });
+      }
+      for (const [x, d] of [[96, -1], [1204, 1]]) {
+        const c = Array.from({ length: 24 }, (_, q) => [x + cos((q / 24) * TAU) * 78, 842 + sin((q / 24) * TAU) * 78]);
+        P.fill(c, 'ochre');
+        P.line([...c.filter((_, q) => q % 2 === 0), c[0]], 10, { dry: 0.15 });
+        for (let k = 0; k < 4; k++) P.line([[x - cos(k * 0.785) * 70, 842 - sin(k * 0.785) * 70, 1], [x + cos(k * 0.785) * 70, 842 + sin(k * 0.785) * 70, 1]], 7, { col: 'clay', dry: 0.3 });
+        P.line([[x, 842, 1], [x - d * 40, 760, 1], [x - d * 78, 758, 1]], 13, { dry: 0.1 });
+      }
     },
 
     // gold on black lacquer
@@ -631,6 +722,16 @@ const scenes = (() => {
         g.beginPath();
         g.arc(x, y, q, 0, 7);
         P.state ? g.fill() : g.stroke();
+        // it hangs on a thread
+        if (P.state && k % 3 === 0) {
+          g.globalAlpha = 0.3;
+          g.strokeStyle = PIGMENT.pale;
+          g.lineWidth = 1.4;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x, 60);
+          g.stroke();
+        }
       }
       g.globalAlpha = 1;
       for (const [a, b] of [[[60, 300], [470, 480]], [[1240, 300], [830, 480]]]) L([[...a, 1], [...b, 0.4]], 5);
@@ -689,7 +790,7 @@ const scenes = (() => {
         }
         g.globalAlpha = 1;
       }
-      P.fill(Array.from({ length: 40 }, (_, k) => [860 + cos((k / 40) * TAU) * 78, 330 + sin((k / 40) * TAU) * 78]), 'snow', 0.95);
+      P.lamp(...scenes.lamp.endless, 72, 'snow');
       const light = P.state ? 'pale' : 'ink';
       P.line([[0, 872, 1], [300, 850, 1], [560, 860, 0.9], [640, 800, 0.7], [560, 750, 0.6], [640, 712, 0.5], [760, 700, 0.4], [820, 676, 0.25], [880, 668, 0.1]], 14, { col: P.state === 2 ? 'gold' : light, dry: 0.5 });
       for (let k = 0; k < 60; k++) {
@@ -704,14 +805,15 @@ const scenes = (() => {
 
     // tonight's night: a lamp, a leaf of the calendar
     today(P) {
-      const { r } = P;
+      P.lamp(...scenes.lamp.today, 58, 'leaf');
+      for (const x of [330, 760]) P.rope(x, 246);
       P.line([[250, 250, 0.6], [520, 236, 1], [820, 262, 0.6]], 15, { dry: 0.5 });
       P.line([[540, 244, 1], [546, 330, 0.8]], 5);
       P.wash([[360, 336], [730, 330], [738, 760], [352, 768]], 'snow', 0.8, 0.15);
       P.line([[360, 336, 1], [548, 326, 0.8], [732, 332, 1], [738, 560, 0.8], [734, 764, 1], [548, 772, 0.8], [354, 766, 1], [350, 560, 0.8], [360, 338, 1]], 8, { dry: 0.35 });
       P.line([[372, 408, 0.8], [546, 402, 1], [722, 408, 0.7]], 6, { dry: 0.6 });
-      P.bloom(860, 420, 66, 'rose');
-      P.bloom(250, 560, 50, 'gold');
+      P.bloom(930, 620, 66, 'rose');
+      P.bloom(230, 560, 50, 'gold');
       P.wash([[120, 880], [540, 856], [1000, 874], [980, 910], [420, 930]], 'grey', 0.25);
     },
   };
@@ -722,26 +824,14 @@ const scenes = (() => {
     for (let k = 0; k < c.length; k += 3) o.push([c[k], c[k + 1]]);
     return o;
   }
-  // the brush lifts off before the next place begins: both sides of a scene end in dry strokes
-  function dryEdges(g, seed) {
-    const r = brush.rng(seed);
-    g.save();
-    g.globalCompositeOperation = 'destination-out';
-    for (const s of [0, 1])
-      for (let y = 60; y < 1000; y += 13) {
-        const l = 8 + 62 * brush.n1(y * 0.013 + s * 50 + seed) * (0.4 + r());
-        brush.stroke(g, s ? [[1312, y, 20], [1300 - l * 0.5, y + 2, 20], [1300 - l, y, 13]] : [[-12, y, 20], [l * 0.5, y + 2, 20], [l, y, 13]], { col: '#000', dry: 0.5, seed: y + s * 999 });
-      }
-    for (let k = 0; k < 5; k++) brush.stroke(g, [[-20, 1002 - k * 9, 20], [650, 998 - k * 10 + 14 * r(), 26], [1320, 1002 - k * 9, 20]], { col: '#000', dry: k * 0.42, seed: k + seed, rough: 1.6 });
-    g.restore();
-  }
   const seeds = { pit: 7, river: 12, town: 3, wall: 21, harbour: 33, palace: 41, endless: 50, today: 60 };
   return {
     W: 1300,
     H: 1000,
+    // where the lamp of a place hangs: its light falls from there
+    lamp: { pit: [490, 300], river: [560, 262], town: [745, 292], wall: [445, 262], harbour: [990, 330], palace: [650, 476], endless: [860, 330], today: [980, 330] },
     paint(g, id, state) {
       draw[id]?.(painter(g, state, seeds[id] || 1));
-      if (state) dryEdges(g, seeds[id] || 1);
     },
     painter,
   };

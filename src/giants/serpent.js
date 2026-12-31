@@ -5,6 +5,30 @@
 const SN = 26, // segments
   SL = 1.9, // length of one
   SD = 0.35; // distance of the points of its way
+// what is painted on it (giants/giant-ink.js): a body of jade in great scales, a comb of gold, a pale belly
+const SERPENTSKIN = {
+  body(q) {
+    if (q.c > 0 && abs(q.s) < 0.32) return dyed(HUES.pale, HUES.gold, abs(q.s) * 3);
+    if (q.c < -0.3) return dyed(HUES.ivory, [0.6, 0.66, 0.55], lick(((q.t * 2) % 1) - 0.5, 0.14, 0.12)); // plates across the belly
+    const [e, f] = scaly((q.a / TAU) * 8, q.t * 2, 0.6),
+      v = dyed(HUES.jade, HUES.deep, soft(0.35, -0.3, q.c) * 0.7); // darker towards the belly
+    return dyed(dyed(v, HUES.mint, soft(0.5, 0.15, f) * 0.45 * soft(-0.2, 0.5, q.c)), HUES.deep, max(e * 0.8, soft(0.6, 1, f) * 0.7));
+  },
+  head(q) {
+    const x = abs(q.x);
+    if (q.c < -0.05) return HUES.ivory;
+    if (q.t < 0.16) return HUES.gold; // a collar where the mane begins
+    if (hypot((x - 1.25) * 0.9, q.y - 2.3) < 0.75) return HUES.soot;
+    if (abs(q.y - 1.35 - x * 0.1) < 0.42 && x > 0.45) return HUES.pale; // brows of gold, behind the eyes: it looks forward
+    if (q.t > 0.84) return hypot(x - 0.6, q.y - 5) < 0.3 ? HUES.soot : HUES.pale; // the nose
+    if (x < 0.4) return HUES.gold;
+    return q.c < 0.3 ? HUES.mint : HUES.jade;
+  },
+  jaw: (q) => (q.c > 0 && abs(q.s) < 0.62 && q.t < 0.88 ? HUES.red : HUES.ivory), // a red mouth between white teeth
+  horn: (q) => dyed(HUES.gold, HUES.ivory, soft(0.45, 0.9, q.t)),
+  mane: (q) => dyed(HUES.ivory, HUES.mint, lick(sin(q.x * 4 + q.y), 0.25, 0.3) * 0.8),
+  fin: (q) => dyed(HUES.gold, HUES.ivory, soft(0.5, 0.9, q.t)),
+};
 const SB = { HEAD: SN, JAW: SN + 1, HORN: SN + 2, BEARD: SN + 4, FIN: SN + 6 };
 giantKinds.serpent = {
   name: 'The Serpent',
@@ -149,7 +173,7 @@ giantKinds.serpent = {
         // along the back stands a comb, the belly is light, the back has bands
         tilt: (t, s, q) => (q > 0 && abs(s) < 0.3 ? 1.35 : 0.3),
         tone: (t, s, q) => (q < -0.25 ? 0 : q > 0 && abs(s) < 0.3 ? 1 : k % 3 === 0 ? 1 : 0.5),
-        dye: (t, s, q) => (q < -0.25 ? DYE.PAPER : q > 0 && abs(s) < 0.3 ? DYE.GOLD : k % 3 === 0 ? DYE.BLUE : DYE.JADE),
+        paint: SERPENTSKIN.body,
         skin: [
           [0, a, a],
           [1, c, c],
@@ -163,7 +187,7 @@ giantKinds.serpent = {
       dense: 1.5,
       tilt: 0.3,
       tone: (t, s, q) => (q > 0.35 ? (t < 0.45 ? 1 : 0.5) : 0),
-      dye: (t, s, q) => (q < 0 ? DYE.PAPER : t > 0.8 || (t > 0.3 && t < 0.52 && abs(s) > 0.3) ? DYE.GOLD : DYE.JADE),
+      paint: SERPENTSKIN.head,
       eyes: [
         [-1.25 * S, 2.3 * S, 1.35 * S],
         [1.25 * S, 2.3 * S, 1.35 * S],
@@ -185,7 +209,7 @@ giantKinds.serpent = {
       dense: 1.2,
       tilt: 0.3,
       tone: 0,
-      dye: (t, s, q) => (q > 0 && abs(s) < 0.75 ? DYE.RED : DYE.PAPER),
+      paint: SERPENTSKIN.jaw,
       skin: sk([
         [0, 1.0, 0.45],
         [0.4, 1.1, 0.45],
@@ -201,7 +225,7 @@ giantKinds.serpent = {
         dense: 2,
         tilt: 0.12,
         tone: 0,
-        dye: DYE.GOLD,
+        paint: SERPENTSKIN.horn,
         skin: sk([
           [0, 0.55, 0.55],
           [0.5, 0.4, 0.4],
@@ -213,7 +237,7 @@ giantKinds.serpent = {
         len: 4.2 * S,
         up: -1,
         dense: 1.6,
-        dye: DYE.PAPER,
+        paint: SERPENTSKIN.mane,
         tilt: 0.7,
         tone: 1,
         skin: sk([
@@ -224,6 +248,7 @@ giantKinds.serpent = {
       };
     }
     b[SB.FIN] = {
+      paint: SERPENTSKIN.fin,
       len: 3.2 * S,
       up: -1,
       dense: 1.5,
@@ -355,6 +380,7 @@ giantKinds.serpent = {
       v = 0; // it stays where its circle is lit: creeping on, it once took the circle under a roof
       tp = clamp((1 * S - h.y) * 0.6, -0.8, 0.3);
       jaw = 0.5 + sin(g.mt * 8) * 0.2;
+      slacken(g, dt);
       if (g.mt > (firstNight() ? 4.4 : 3.6) + 0.5 * g.weak) {
         go('hunt');
         g.side *= -1;
@@ -464,6 +490,28 @@ giantKinds.serpent = {
     }
   },
 };
+// Out of breath it lies in soft bends: every sharp corner gives way, and a slow wave runs through it
+function slacken(g, dt) {
+  const w = g.way,
+    N = 7,
+    q = min(1, dt * 2.6),
+    e = min(1, g.mt * 1.5) * dt * 1.7 * g.S;
+  for (let k = N; k < w.length - N; k++) {
+    const a = w[k - N],
+      b = w[k + N],
+      l = hypot(b[0] - a[0], b[2] - a[2]) + 0.01,
+      s = sin(k * 0.13 - g.mt * 1.6) * min(1, (k - N) / 14) * e;
+    w[k][0] += ((a[0] + b[0]) / 2 - w[k][0]) * q + ((b[2] - a[2]) / l) * s;
+    w[k][2] += ((a[2] + b[2]) / 2 - w[k][2]) * q - ((b[0] - a[0]) / l) * s;
+  }
+  // and stays as long as it is
+  for (let k = 1; k < w.length; k++) {
+    const a = w[k - 1],
+      b = w[k],
+      f = SD / (hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + 1e-4);
+    for (let n = 0; n < 3; n++) b[n] = a[n] + (b[n] - a[n]) * f;
+  }
+}
 function serpentMove(g, x, y, z) {
   const h = g.head,
     m = hypot(x - h.x, y - h.y, z - h.z);

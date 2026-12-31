@@ -125,7 +125,8 @@ on('lights', () => {
   for (const [x, z] of wlLamps)
     if (abs(x - cam.x) < far && abs(z - cam.z) < far) {
       const v = (0.25 + 0.75 * nightK) * (1 + 0.06 * sin(clk * 7 + x));
-      light(x, z, 8, 3, 2.6 * v, 1.25 * v, 0.4 * v, 0);
+      light(x, z, 10, 3, 3.1 * v, 1.5 * v, 0.48 * v, 0);
+      if (nightK > 0.05 && iGem.n < 2590) iGem.d.set([x, 1.5, z + 0.36, -0.8 * v * nightK], iGem.n++ * 4);
     }
   if (state === 'pause') return;
   for (const t of wl.towers)

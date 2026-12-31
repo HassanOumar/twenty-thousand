@@ -15,7 +15,7 @@ const moment = (() => {
     note?.remove();
     const e = (note = document.createElement('div'));
     e.className = 'moment';
-    e.innerHTML = paper.word(text, clamp(innerHeight * 0.03, 20, 40), { seed: 4 });
+    e.innerHTML = paper.word(text, clamp(phone.h * 0.03, 20, 40), { seed: 4 });
     document.body.append(e);
     paper.under(e, { seed: 8 });
     paper.wordsIn(e);

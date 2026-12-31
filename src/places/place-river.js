@@ -309,13 +309,28 @@ on('ringblast', (b) => {
 });
 
 // ───────── what drifts on the silver, and what the silver does to the hero and the soldiers
-let drifting = [], // { kind: 'jar' | 'boat', x, z, vx, vz, a: turned, t }
+let drifting = [], // { kind: 'jar' | 'boat', x, z, vx, vz, a: turned, t }. Boats lie at the bank: the bridges are flat on the water, only a jar can duck under them
   driftT = 0,
   heroWet = 0, // seconds the hero has been in the silver
   skimmed = 0, // metres of this dash over the silver
   skipAt = 0,
   surges = [];
 const drift = (kind, x, z) => drifting.push({ kind, x, z, vx: 0, vz: 0, a: R() * TAU, t: R() * 9, sd: R() });
+// a boat at the bank beside the point k of a stream, on its side g, the bow upstream or down so that the post stands on the bank
+function moor(s, k, g) {
+  const [x0, z0] = s.pts[k],
+    dx = s.pts[k + 1][0] - s.pts[k - 1][0],
+    dz = s.pts[k + 1][1] - s.pts[k - 1][1],
+    l = hypot(dx, dz),
+    nx = (g * dz) / l,
+    nz = (-g * dx) / l;
+  let r = 0;
+  while (r < s.w + 4 && silver.at(x0 + nx * r, z0 + nz * r) > 1.35) r += 0.1;
+  const x = x0 + nx * r,
+    z = z0 + nz * r;
+  if (max(abs(x), abs(z)) > HALF - 5 || silver.bridges.some((b) => onDeck(b, x, z, 4.5)) || silver.dams.some((d) => hypot(d.x - x, d.z - z) < 14)) return;
+  drifting.push({ kind: 'boat', x, z, vx: 0, vz: 0, a: atan2(-nz, nx), t: 0, sd: R() });
+}
 onArrive(() => {
   drifting = [];
   surges = [];
@@ -327,7 +342,8 @@ onArrive(() => {
   for (const o of silver.oxen) o.t = 99;
   floodCells();
   silver.streams.forEach((s, n) => {
-    for (let k = 6 + n * 3; k < s.pts.length; k += 17) drift(k % 3 ? 'jar' : 'boat', s.pts[k][0] + rr(-1.5, 1.5), s.pts[k][1] + rr(-1.5, 1.5));
+    for (let k = 6 + n * 3; k < s.pts.length; k += 17) drift('jar', s.pts[k][0] + rr(-1.5, 1.5), s.pts[k][1] + rr(-1.5, 1.5));
+    for (let k = 9 + n * 5; k < s.pts.length - 4; k += 26) moor(s, k, k % 2 ? 1 : -1);
   });
 });
 
@@ -480,13 +496,14 @@ function stepDrifting(dt) {
     driftT = rr(2.5, 4.5);
     if (drifting.length < 26) {
       const s = silver.streams[[0, 1, 0, 1, 3, 4][(R() * 6) | 0]].pts[6];
-      drift(R() < 0.75 ? 'jar' : 'boat', s[0] + rr(-2, 2), s[1] + rr(-2, 2));
+      drift('jar', s[0] + rr(-2, 2), s[1] + rr(-2, 2));
     }
   }
   const m = 1 - exp(-1.6 * dt);
   for (let k = drifting.length; k--;) {
-    const d = drifting[k],
-      f = silver.flow(d.x, d.z),
+    const d = drifting[k];
+    if (d.kind === 'boat') continue;
+    const f = silver.flow(d.x, d.z),
       e = silver.at(d.x, d.z);
     d.t += dt;
     d.vx += (f[0] * 1.25 - d.vx) * m;
@@ -499,12 +516,9 @@ function stepDrifting(dt) {
     d.x += d.vx * dt;
     d.z += d.vz * dt;
     // under a bridge it ducks
-    const below = silver.bridges.some((b) => b.up && onDeck(b, d.x, d.z, d.kind === 'boat' ? 2.6 : 0.8));
+    const below = silver.bridges.some((b) => b.up && onDeck(b, d.x, d.z, 0.8));
     d.y = (d.y || 0) + ((below ? -1.5 : 0) - (d.y || 0)) * min(1, dt * 2.5);
-    if (d.kind === 'boat') {
-      const q = atan2(d.vx, d.vz) - d.a;
-      d.a += atan2(sin(q), cos(q)) * dt * 0.8;
-    } else d.a += dt * 0.4 * (d.sd - 0.5);
+    d.a += dt * 0.4 * (d.sd - 0.5);
     if (abs(d.x) > HALF - 1.5 || abs(d.z) > HALF - 1.5) drifting.splice(k, 1);
   }
 }

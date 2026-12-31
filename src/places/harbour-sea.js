@@ -139,6 +139,11 @@ void main(){vec3 r=normalize(uFw+uX*q.x*uTan.x+uY*q.y*uTan.y),c;float key=.15;ve
   // long clouds, cut out of paper
   float y=h-.045-.012*sin(x*5.),cl=smoothstep(.0105,.0095,abs(y-.004)-.006*sin(x*13.+1.)*smoothstep(.0,.5,sin(x*3.1+uT*.004)));c=mix(c,mix(uPap,vec3(.95,.92,.84),.5)*mix(1.,.62,uNit),cl*.8);
   float mo=dot(r,normalize(uMoon));if(uNit>.02){c=mix(c,vec3(1.02,.97,.80),smoothstep(.99905,.9992,mo)*uNit);c+=vec3(.16,.16,.13)*uNit*smoothstep(.985,1.,mo);}}
+ // all this is painted on cloth that hangs from the rock behind the real water: seams, folds, the dark above
+ if(r.z<-.02){float k=(-204.-uEye.z)/r.z;vec2 Q=uEye.xy+r.xy*k;float w=fwidth(Q.x),on1=smoothstep(-.5,.5,Q.y),sd=abs(fract(Q.x/9.)-.5)*9.,top=55.-2.6*abs(sin(Q.x*.12));
+  c*=1.-on1*(.34*smoothstep(.22+w,.05,sd)+.16*step(.5,fract(Q.y*.4))*smoothstep(.22+w,.05,abs(sd-.8))-.045*sin(Q.x*1.1+.5*sin(Q.y*.1)));
+  float st=texture(uDet,vec2(Q.x*.03,Q.y*.008)).b;c=mix(c,mix(uPap*mix(.42,.8,uNit),uInk,clamp(.35+.5*smoothstep(.48,.62,st)+(Q.y-60.)*.02,0.,1.)),smoothstep(top-.2,top+.2,Q.y));
+  c=mix(c,mix(vec3(.30,.21,.15),vec3(.13,.10,.12),uNit),max(smoothstep(.6,.4,abs(Q.y-56.)),step(56.,Q.y)*smoothstep(.2+w*.5,.1,abs(fract(Q.x/27.)-.5)*27.)));}
  o=vec4(c,key);}`,
   );
   hbSea.cloth = prog(

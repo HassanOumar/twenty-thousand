@@ -15,7 +15,33 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   lerp = (a, b, t) => a + (b - a) * t,
   rr = (a, b) => a + (b - a) * R(),
   $ = (q) => document.querySelector(q),
-  fmt = (n) => Math.round(n).toLocaleString('en-US');
+  fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ','); // 12,345. The browser's own way takes 20 ms at its first use
+// The room on the screen. Only here, and in the same words at the head of pages/phone.css, is asked whether it is a phone
+//   phone.up     held upright, higher than wide      phone.low   held sideways      phone.small   one of the two
+//   phone.h      the height that letters and pictures are measured by: everything is drawn for 1080. A narrow screen counts as low as its width makes it
+//   phone.far    how much further away the camera stands
+//   phone.size(least, most, held)   how large a page is written: 1 at 1080
+const phone = {
+  get up() {
+    return innerWidth < innerHeight;
+  },
+  get low() {
+    return innerHeight < 520;
+  },
+  get small() {
+    return this.up || this.low;
+  },
+  get h() {
+    return this.up ? min(innerHeight, (innerWidth * 1080) / 780) : innerHeight;
+  },
+  // how much further away the eye stands: a narrow picture shows as much round the hero
+  get far() {
+    return this.up ? 1.6 : 1;
+  },
+  size(least = 0.6, most = 1.4, held = 0.5) {
+    return this.low ? held : clamp(this.h / 1080, this.up ? held : least, most);
+  },
+};
 const mul = (a, b) => {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c++)

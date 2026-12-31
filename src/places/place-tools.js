@@ -160,7 +160,8 @@ function roofOn(m, w, d, h, y, mat, up = 0.5) {
     [0, -1],
     [1, 0],
     [-1, 0],
-  ])
+  ]) {
+    const from = m.v.length;
     sheetOf(
       m,
       8,
@@ -175,6 +176,8 @@ function roofOn(m, w, d, h, y, mat, up = 0.5) {
       mat,
       [sx, 0.8, sz],
     );
+    for (let k = from; k < m.v.length; k += 8) m.v[k + 6] = m.v[k + (sz ? 0 : 2)]; // the rows of tiles lie side by side along the eaves
+  }
   return m;
 }
 // the same numbers every time, for scenery

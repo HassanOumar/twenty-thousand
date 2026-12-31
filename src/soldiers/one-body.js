@@ -53,18 +53,6 @@ on('ringblast', (b) => !b.soft && b.kills >= 60 && bodyWave('fear', b.cx, b.cz, 
 on('captain', (c) => c.at === 'falls' && bodyWave('fear', c.x, c.z, 0.8));
 on('giantfall', (g) => bodyWave('fear', g.x, g.z, 1));
 
-// ───────── the terrible one in their middle: with three embers on the brush and two rings in a row those who hunt him keep away from him, the farther the longer
-// the row gets. Every eighth is brave and comes all the same. Once he is hurt they close in again.
-const dread = { r: 0, shut: 0, hp: 0 }; // metres they keep away, seconds they dare to come, his health a step ago
-onArrive(() => Object.assign(dread, { r: 0, shut: 0, hp: 0 }));
-on('step', (dt) => {
-  dread.shut = dread.hp - hero.hp > 3 ? 4 : max(0, dread.shut - dt); // a blow, not the elbows of the crowd
-  dread.hp = hero.hp;
-  const want = hero.alive && hero.ember >= 3 && row.n > 1 && !dread.shut ? 1.8 + 0.3 * min(4, row.n) : 0;
-  // it opens in a second or two and closes at once
-  dread.r = want > dread.r ? min(want, max(1.2, dread.r) + dt * 0.8) : max(want, dread.r - dt * 5);
-});
-
 // ── for the figures' programs (soldiers/figure-paint.js)
 // How strongly the waves pull at one who stands at p; s = his own number: each stirs a little later than his neighbour. While no wave runs it costs one question.
 // Asked once for a figure, never for a point of the picture: the light travels to the paint beside the number of the material (`waveSend`, `waveGot`).
@@ -73,12 +61,12 @@ on('step', (dt) => {
 const WAVE_POSE = `uniform float uArmyWaves;uniform vec4 uArmyWave[${WAVE_SLOTS}],uArmyPull[${WAVE_SLOTS}];vec4 waveNow=vec4(0);
 vec4 waveV(vec2 p,float s){vec4 r=vec4(0);for(int i=0;i<int(uArmyWaves);i++){float q=(uArmyWave[i].z-length(p-uArmyWave[i].xy))*uArmyWave[i].w-s*.12;if(q>0.&&q<1.4){
  float k=smoothstep(0.,.22,q)*(1.-smoothstep(.28,1.,q));r+=uArmyPull[i]*k;r.z-=.75*max(uArmyPull[i].z,0.)*smoothstep(.35,.75,q)*(1.-smoothstep(.75,1.4,q));}}return r;}
-void wavePose(inout vec3 p,inout vec3 n,float pt,float s,float sl){vec4 w=waveNow=waveV(iA.xz,s);float u=min(w.x,1.),b=min(w.y,1.),k=min(w.w,1.)*(1.-.5*sl);
- // fear: he leans back, the arms fly up before his face, his feet go half a step back; every fifth drops to his knees
- if(k>.01){if(fract(s*57.3)<.22)b=max(b,min(1.,k*1.6));if(pt==3.||pt==4.)rx(p,n,-2.*k,.99);else if(pt==9.){p.y+=.25*k;p.z+=.2*k;}if(pt!=1.&&pt!=2.)rx(p,n,-.42*k*(1.-b),.35);
+void wavePose(inout vec3 p,inout vec3 n,float pt,float s,float sl){vec4 w=waveNow;float u=min(w.x,1.),b=min(w.y,1.),k=min(w.w,1.)*(1.-.5*sl);
+ // (arms and what they carry: soldiers/figure-paint.js) fear: he leans back, the arms fly up before his face, his feet go half a step back; every fifth drops to his knees
+ if(k>.01){if(fract(s*57.3)<.22)b=max(b,min(1.,k*1.6));if(pt!=1.&&pt!=2.)rx(p,n,-.42*k*(1.-b),.35);
   vec2 a=normalize(iA.xz-uArmyWave[0].xy+1e-3),f=normalize(iB.zw+vec2(0,1e-4));for(int i=1;i<int(uArmyWaves);i++)if(uArmyPull[i].w>.01)a=normalize(iA.xz-uArmyWave[i].xy+1e-3);
   a*=.55*k;p.xz+=vec2(a.x*f.y-a.y*f.x,a.x*f.x+a.y*f.y);}
- if(u>.01){if(pt==6.)p.y+=.50*u;else if(pt==3.||pt==4.)rx(p,n,-1.8*u,.99);else if(pt==5.)rx(p,n,-(.30+.45*sl)*u,1.06);else if(pt==9.){p.y+=.22*u;p.z+=.16*u;}}
+ if(u>.01&&pt==5.)rx(p,n,-(.30+.45*sl)*u,1.06);
  if(b>.01){if(pt==5.)rx(p,n,.40*b,1.06);if(pt!=1.&&pt!=2.&&pt!=6.)rx(p,n,.70*b,.55);p.y*=1.-.20*b*step(p.y,1.6);}}`;
 const waveSend = '+.5+.49*clamp(waveNow.z,-1.,1.)';
 const waveGot = 'float wave=(fract(vI.y)-.5)/.49;vM=floor(vI.y);';

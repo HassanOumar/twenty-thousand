@@ -23,6 +23,13 @@ const ENDS = {
   water: ['The water took you', 'Stay out of the water.', 'wet', 'Stay out of the water'],
 };
 const ENDS_AS = { cracker: 'fire', shield: 'shields', volley: 'arrows', archer: 'arrows', statue: 'stone', hill: 'stone', rock: 'stone', flood: 'water', sea: 'water' };
+// most fall in the crowd: each time another way out of it
+const CROWD = [
+  ENDS.crowd,
+  [ENDS.crowd[0], 'Draw a small ring as soon as they come close.', 'line', 'Draw small rings sooner'],
+  [ENDS.crowd[0], 'Stay at the edge of the crowd.', 'loose', 'Lead them, do not stand among them'],
+  [ENDS.crowd[0], 'Strike your way out.', 'strike', 'Strike your way out'],
+];
 const lastHits = {
   list: [], // the last hits, close ones of the same kind are one: { by, d, t }
   now: null,
@@ -65,7 +72,7 @@ on('fall', () => {
     g = q.body !== undefined,
     early = g && !dir.main, // a giant of the middle of the night: the way to the last one is still long
     end = early && dir.script?.find((l) => l[2]?.main);
-  lastHits.now = { by, why: ENDS[by], k: early ? (end ? clamp(dir.clock / end[0], 0, 1) : 0) : g ? 1 : clamp(q.k || 0, 0, 1), kind: (early && dir.night?.giant) || q.kind, last: dir.main, name: g ? q.name || '' : '', left: g ? q.body : 1, phase: q.phase, phases: q.phases };
+  lastHits.now = { by, why: by === 'crowd' ? CROWD[(save.add('sum.fellin') - 1) % CROWD.length] : ENDS[by], k: early ? (end ? clamp(dir.clock / end[0], 0, 1) : 0) : g ? 1 : clamp(q.k || 0, 0, 1), kind: (early && dir.night?.giant) || q.kind, last: dir.main, name: g ? q.name || '' : '', left: g ? q.body : 1, phase: q.phase, phases: q.phases };
 });
 // how far, in words. Before the last giant: the way to him; with him: what was left of him
 function wayWords(e) {

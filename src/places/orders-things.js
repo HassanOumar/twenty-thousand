@@ -58,7 +58,7 @@ const orderWall = (w, up) => {
 };
 
 // ───── the drum tower. It stands there from the start; when the order comes it is beaten, faster and faster, and the ranks round it fill with ink.
-const DRUM = { see: 17, foot: 1.35, high: 3.4, big: 1.35 }; // how far one hears it, half the foot, how high the drum hangs, the radius of the drum
+const DRUM = { see: 26, foot: 1.35, high: 3.4, big: 1.35 }; // how far one hears it, half the foot, how high the drum hangs, the radius of the drum
 function drumOrder({ at, look, after, sec = 26 }) {
   const towers = at.map(([x, z, yaw = 0]) => ({ x, z, yaw, pillar: [x, z, DRUM.foot, 6.5, 'drum'], state: 'still' }));
   for (const w of towers)
@@ -73,10 +73,16 @@ function drumOrder({ at, look, after, sec = 26 }) {
         if (!left) breaks(w);
       },
     });
-  const stir = (w, k) =>
+  // they darken with ink, and with every beat they jump a little higher: one sees that the drum wakes them
+  const stir = (w, k, hop = 0) =>
     near(w.x, w.z, DRUM.see, (i, dx, dz, d) => {
-      if (!st[i] && !dead[i]) aw[i] = k * clamp(1.6 - (d / DRUM.see) * 0.9, 0, 1);
+      if (st[i] || dead[i]) return;
+      const close = clamp(1.6 - (d / DRUM.see) * 0.9, 0, 1);
+      aw[i] = k * close;
+      if (hop && !vy[i]) vy[i] = hop * close * (0.7 + 0.5 * R());
     });
+  // do blocks still sleep beside it?
+  const sleepy = (w) => squads.some((s) => s.n > 40 && hypot(s.x - w.x, s.z - w.z) < DRUM.see);
   const beat = (w, k) => {
     w.hit = 1;
     w.side = !w.side;
@@ -109,11 +115,13 @@ function drumOrder({ at, look, after, sec = 26 }) {
     look,
     crush: breaks,
     // not while another tower stands right beside him: he would strike the wrong one
-    can: () => towers.some((w) => w.state === 'still' && far(w) < 60) && !towers.some((w) => w.state === 'still' && far(w) < 13),
+    // In the first nights only a near one, with somebody beside it whom it can wake
+    can: () => towers.some((w) => w.state === 'still' && (orders.easy ? far(w) < 42 && sleepy(w) : far(w) < 60)) && !towers.some((w) => w.state === 'still' && far(w) < 13),
     start(o) {
       const l = towers.filter((w) => w.state === 'still');
       if (!l.length) return false;
-      l.sort((a, b) => abs(far(a) - 24) - abs(far(b) - 24));
+      const off = (w) => abs(far(w) - (orders.easy ? 17 : 24)) + (sleepy(w) ? 0 : 20);
+      l.sort((a, b) => off(a) - off(b));
       const w = l[0];
       Object.assign(w, { state: 'beats', order: o, next: beatIn(0.3, 4), t: 0 });
       w.body.left = w.body.n;
@@ -127,7 +135,7 @@ function drumOrder({ at, look, after, sec = 26 }) {
       if ((w.next -= dt) > 0) return;
       w.next = beatIn(lerp(1.1, 0.28, k * k), k < 0.7 ? 4 : 2); // on the beat of the music (sound/beat.js)
       beat(w, k);
-      stir(w, 0.05 + 0.19 * k);
+      stir(w, 0.05 + 0.19 * k, 1.6 + 2.6 * k);
     },
     end(o, stopped) {
       const w = o.tower;

@@ -19,7 +19,9 @@ const gSlot = col(new Int32Array(MAXA)), // his place, -1: none any more
   gTime = col(new Float32Array(MAXA)),
   leanX = col(F('leanX')), // where his head leans to; the length is the angle in radians
   leanZ = col(F('leanZ')),
-  gSize = col(F('gSize')); // drawn size, 0 to 1 (small where he would hide the hero)
+  gSize = col(F('gSize')), // drawn size, 0 to 1
+  gWas = col(new Int32Array(MAXA)), // the place he has just lost, -1: none, and when that was: he keeps its colour for a while (giants/giant-ink.js)
+  gFell = col(new Float32Array(MAXA));
 
 // bones of all giants: origin, three axes, how fat, how long
 // (the 14th number of a bone, `loom`: how far everything leans away from the eye for every metre of height. The eye looks down steeply and
@@ -39,7 +41,6 @@ const MAXS = 26000,
   sLoc = new Float32Array(MAXS * 9), // place, outward, along
   sPhi = new Float32Array(MAXS),
   sWay = new Float32Array(MAXS), // metres to climb
-  sDye = new Uint8Array(MAXS), // which robe he wears there, see DYE in giants/giant-ink.js
   sTone = new Float32Array(MAXS), // 0 light to 1 black: the robe that belongs here; -1: light even in the shade (a face); 9: an eye, a soldier with a lantern
   sEmpty = new Float32Array(MAXS), // since when nobody is there
   sShut = new Uint8Array(MAXS), // 1: nobody climbs there now (the open heart, giants/fight.js)
@@ -138,7 +139,7 @@ function tipBody(g, x, z, dx, dz, ang) {
 //   up: the bone from which one climbs onto it (-1: from the ground), at: how far up on that bone, up2: the other way (right leg)
 //   part: 0 to 7, limbs that shall stand out from each other get different ones
 //   tone: 0 light, 0.5 grey, 1 black, -1 a face, a number or f(t, sin, cos): soldiers with such a robe take these places
-//   dye: the colour of that robe, a DYE (giants/giant-ink.js) or f(t, sin, cos); 0 or nothing: whatever he wears
+//   paint: what is painted on its skin, f(q), see giants/giant-ink.js
 //   eyes: [[x, y, z], …] places for soldiers with a lantern
 //   front: so much of the way round (radians, the middle in front) has a skin at all; for what is never seen from behind
 //   tilt: how far soldiers stand off the skin (0 lies flat, 1.5 stands on it), head: 1 heads towards the end of the bone, -1 to its start
@@ -217,12 +218,12 @@ function* layOut(p) {
       const deep = lay === 9 ? 0.15 : 0.12 + (lay === 1 ? 0.5 : lay === 2 ? 1 : 0),
         dx = min(deep, rx * 0.7),
         dz = min(deep, rz * 0.7),
-        tl = (typeof b.tilt === 'function' ? b.tilt(t, S, C) : (b.tilt ?? 0.5)) + rr(-0.22, 0.22),
+        tl = (typeof b.tilt === 'function' ? b.tilt(t, S, C) : (b.tilt ?? 0.5)) + rr(-0.15, 0.15),
         hd = b.head || 1;
       const A = norm([
-        T[0] * hd * cos(tl) + N[0] * sin(tl) + rr(-0.12, 0.12),
+        T[0] * hd * cos(tl) + N[0] * sin(tl) + rr(-0.09, 0.09),
         T[1] * hd * cos(tl) + N[1] * sin(tl),
-        T[2] * hd * cos(tl) + N[2] * sin(tl) + rr(-0.12, 0.12),
+        T[2] * hd * cos(tl) + N[2] * sin(tl) + rr(-0.09, 0.09),
       ]);
       const side = b.side ?? (b.up2 !== undefined ? (S * (b.flip || 1) < 0 ? 0 : 1) : 0);
       all.push({
@@ -234,12 +235,15 @@ function* layOut(p) {
         N,
         A,
         way: b.off[side] + t * b.len,
-        dye: (typeof b.dye === 'function' ? b.dye(t, S, C) : b.dye) || 0,
+        spot: null,
         tone: lay === 1 || lay === 2 ? 1 : typeof b.tone === 'function' ? b.tone(t, S, C) : (b.tone ?? 0.5),
       });
+      const last = all[all.length - 1];
+      if (hasScreen && lay !== 9) ((last.thin = min(rx, rz) < 0.8 * p.size), (last.spot = skinSpot(boneR, k, b.len, last.p, N, A)));
     }
-    for (const e of b.eyes || []) all.push({ k, lay: 0, side: 0, phi: 0, p: e, N: [0, 0, 1], A: [0, 1, 0], way: b.off[0] + e[1], tone: 9 });
+    for (const e of b.eyes || []) all.push({ k, lay: 0, side: 0, phi: 0, p: e, N: [0, 0, 1], A: [0, 1, 0], way: b.off[0] + e[1], spot: skinSpot(boneR, k, b.len, e, [0, 0, 1], [0, 1, 0]), tone: 9 });
   }
+  yield* paintSkins(p.kind, bones, boneR, p.size);
   // from the ground up; those who are only held in a hand come last
   const order = new Float64Array(all.length);
   all.forEach((a, j) => (order[j] = Math.round(((a.lay === 9 ? 1e4 : 0) + max(0, a.way)) * 1000) * 16384 + j));
@@ -247,10 +251,15 @@ function* layOut(p) {
 }
 // the giant that is announced: what is ready of him already
 let ahead = null;
-function planGiant(kind, size) {
+// `round`: somebody walks round him, so he has a back too (`front` of a bone)
+function planGiant(kind, size, round) {
   size = clamp(size, 0.7, 1.5);
   const K = giantKinds[kind],
     p = { kind, size, K, bones: K.bones(size), count: Math.round(min(6900, (K.count || 3000) * Math.pow(size, 1.5))) };
+  if (round && p.bones.some((b) => b.front)) {
+    for (const b of p.bones) b.front = 0;
+    p.count = Math.round(p.count * 1.6);
+  }
   p.work = layOut(p);
   return p;
 }
@@ -275,7 +284,6 @@ function layBody(g, plan) {
     sPhi[s] = a.phi;
     sWay[s] = a.way;
     sTone[s] = a.tone;
-    sDye[s] = a.dye || 0;
     sEmpty[s] = 0;
     sWho[s] = -1;
     if (a.tone === 9) g.eyes.push(s);
@@ -284,6 +292,7 @@ function layBody(g, plan) {
     sLoc.set(a.A, o + 6);
     g.cap[a.k]++;
   }
+  giantPlaces(g, all);
   g.extra0 = g.slot0 + all.findIndex((a) => a.lay === 9);
   if (g.extra0 < g.slot0) g.extra0 = slotTop;
 }
@@ -309,15 +318,16 @@ const ringedMark = (g, d) => {
 // ── waking one
 // size: 0.7 (14 metres for the Walker) to 1.5. A big one has a thinner skin, not as many more soldiers as it is bigger.
 // o.exact: just there; o.thin: only this share of its places is taken, it is full of holes
+// o.shown: nobody is called and nobody hears of it (giants/shown.js fills the places)
 function wakeGiant(kind, x, z, size = 1, o = {}) {
   size = clamp(size, 0.7, 1.5);
-  const plan = ahead?.kind === kind && ahead.size === size ? ahead : planGiant(kind, size),
+  const plan = !o.shown && ahead?.kind === kind && ahead.size === size ? ahead : planGiant(kind, size, o.shown),
     { K, bones, count } = plan;
   if (!giants.length) slotTop = boneTop = 0;
   if (slotTop + count + 400 > MAXS || boneTop + bones.length > MAXB || giants.length > 7) return null;
   let no = 0;
   while (giants.some((g) => g.no === no)) no++;
-  [x, z] = K.at?.(size) || (o.exact ? [x, z] : openSpot(x, z, 6 * size)); // `at`: some have their own place
+  if (!o.shown) [x, z] = K.at?.(size) || (o.exact ? [x, z] : openSpot(x, z, 6 * size)); // `at`: some have their own place
   const g = {
     kind,
     name: K.name,
@@ -368,6 +378,7 @@ function wakeGiant(kind, x, z, size = 1, o = {}) {
   K.start?.(g);
   g.h = (g.tall || 17) * size; // how high it will be
   K.pose(g, 0);
+  if (o.shown) return g;
   recruit(g, g.slot0, g.extra0, 0);
   emit('giantrise', g);
   return g;
@@ -512,6 +523,8 @@ function join(i, s, wait) {
 }
 // He lets go and flies. back: he will climb up again.
 function letGo(i, x, y, z, back) {
+  gWas[i] = gSlot[i];
+  gFell[i] = clk;
   if (!back) {
     if (gSlot[i] >= 0 && sWho[gSlot[i]] === i) sWho[gSlot[i]] = -1;
     gSlot[i] = -1;
@@ -646,24 +659,29 @@ const floorAt = (x, z) => {
   return o >= 0 && o < PILLAR ? boxes[o][4] : 0;
 };
 
+// Half built it already throws men at him: nobody stands and waits until it is ready
+function throwsEarly(g) {
+  if (g.mode !== 'rise' || g.shown || g.toy || !hero.alive || state !== 'play' || winT >= 0) return;
+  const n = floor((g.t - HUSH + 0.6) / 1.5);
+  if (n < 0 || n <= (g.threw ?? -1)) return;
+  g.threw = n;
+  const all = g.bones.map((_, k) => k),
+    a = R() * TAU,
+    at = (x, z) => [clamp(x, 3 - HALF, HALF - 3), clamp(z, 3 - HALF, HALF - 3)],
+    l = [at(hero.x + hero.vx * 0.5, hero.z + hero.vz * 0.5)];
+  if (n && !firstNight()) l.push(at(hero.x + sin(a) * 8, hero.z + cos(a) * 8));
+  hurl(g, all, l, 14, 1.15, 3.2, 12);
+  snd.whistle?.(g.x);
+}
+
 // ── every step
 let sunX = 0,
   sunY = 1,
   sunZ = 0;
-const sight = { on: false, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
 function stepBodies(dt) {
   if (!giants.length && !bodyLoose) {
     if (giantLean.x || giantLean.z || giantTilt) frameBody(null, dt);
     return;
-  }
-  // the line from the hero to the eye: nobody may stand in it
-  sight.on = false;
-  if (typeof eye !== 'undefined' && eye && hero.alive) {
-    const x = eye[0] - hero.x,
-      y = eye[1] - 1,
-      z = eye[2] - hero.z,
-      l = hypot(x, y, z);
-    Object.assign(sight, { on: true, x: hero.x, y: 1, z: hero.z, dx: x / l, dy: y / l, dz: z / l });
   }
   if (tick % 60 === 0) [sunX, sunY, sunZ] = day().sun;
   watchBodies(dt);
@@ -673,6 +691,7 @@ function stepBodies(dt) {
     g.mt += g.toy && (g.mode === 'stand' || g.mode === 'rear') ? dt * 2.2 : dt; // the Emperor's toys show themselves only for a moment
     g.toll = min(g.max * 0.05, g.toll + g.max * dt * 0.018);
     if (g.call && g.call.next().done) g.call = null;
+    throwsEarly(g);
     stepFight(g, dt);
     if (!g.ends) g.K.step(g, dt);
     if (g.marks.length) {
@@ -695,9 +714,13 @@ function stepBodies(dt) {
     // bones with few soldiers get thin, so that the skin stays closed
     let seated = 0,
       pop = 0;
+    // he breathes, all of him: slowly, and deep and fast when he is out of breath
+    const pant = g.mode === 'rest' || g.mode === 'kneel';
+    g.lung = (g.lung || 0) + dt * (pant ? 3.6 : 1.7);
+    const air = 1 + (pant ? 0.05 : 0.025) * sin(g.lung);
     for (let b = 0; b < g.bones.length; b++) {
       const n = boneN[g.bone0 + b],
-        f = lerp(0.6, 1, sqrt(min(1, n / (g.cap[b] || 1)))) * (g.bones[b].fat ?? 1),
+        f = lerp(0.6, 1, sqrt(min(1, n / (g.cap[b] || 1)))) * (g.bones[b].fat ?? 1) * air,
         o = (g.bone0 + b) * 16 + 12;
       boneM[o] += (f - boneM[o]) * (1 - exp(-3 * dt));
       if (!g.bones[b].extra) seated += n;
@@ -730,7 +753,7 @@ let bodyLoose = 0; // soldiers in the air or on the ground after a fall
 
 // ── the moment that belongs to it: while a giant builds itself the weapons are silent, nobody touches the hero, everybody else steps
 // back and looks up, and the picture is wide enough for the whole body.
-const HUSH = 4.5; // seconds
+const HUSH = 3.6; // seconds
 const giantLean = { x: 0, z: 0 }; // how far the camera looks away from the hero towards the giant
 function watchBodies(dt) {
   let now = null,
@@ -805,6 +828,7 @@ function peakOf(g, s, c, dt) {
   return p;
 }
 // Everything here is reckoned in the picture as it is turned now (x to the right, z down), giantLean too
+const giantWide = { D: 0, t: 0, at: -9 }; // the widest picture of the last seconds
 function frameBody(g, dt) {
   let x = 0,
     z = 0,
@@ -825,7 +849,7 @@ function frameBody(g, dt) {
       { x: dx, z: dz } = inFrame,
       d = hypot(dx, dz) + 0.01;
     if (d < 48) {
-      tilt = 0.12;
+      tilt = opt('calm') ? 0 : 0.12;
       const s = sin(0.98 - tilt - camTip), // a scene may tip the camera further (places/lookout.js)
         c = cos(0.98 - tilt - camTip),
         t = Math.tan(0.31),
@@ -842,25 +866,32 @@ function frameBody(g, dt) {
               [dx + g.r, 0, dz],
               [dx, 0, dz + g.r * 0.6],
             ],
-        far = hand ? 72 : (show ? 92 : g.K.far || 80) * max(1, 0.35 + g.S * 0.65) + clamp(d - 24, 0, 22) * 0.8,
+        lid = phone.low ? 0.68 : 0.8, // on a low screen the name of the giant covers more of the picture
+        far = (hand ? 72 : show ? 92 : (g.K.far || 80) * (phone.low ? 1.12 : 1)) * max(1, 0.35 + g.S * 0.65) + clamp(d - 24, 0, 22) * 0.8,
         // where a point is in the picture: -1 lower edge, 1 upper edge. The scroll with the rings covers all above 0.88
         up = (y, b, D, Z) => (y * c - (b - Z) * s) / (t * (D - y * s - (b - Z) * c));
-      let D = hand ? 70 : show ? 58 : 50,
+      // wide once, wide for a while: a camera that follows every step of his in and out makes one dizzy
+      giantWide.t = clk - giantWide.at > 1 ? 0 : giantWide.t - dt;
+      giantWide.at = clk;
+      if (giantWide.t <= 0) giantWide.D = max(0, giantWide.D - 3 * dt);
+      let D = max(hand ? 70 : show ? 58 : 50, min(giantWide.D, far)),
         fits = false;
       for (; D < far; D += 2) {
         // the hero as low in the picture as he and the feet of the giant allow; to the side somewhat towards the giant
-        const X = dx * min(0.7, (D * 0.22) / d),
-          Z = max(-D * 0.215, dz + g.r * 0.6 - D * 0.27),
+        const side = 0.66 * w * D, // he himself never leaves the picture, however narrow it is
+          X = clamp(dx * min(0.7, (D * 0.22) / d), -side, side),
+          Z = max(-D * 0.19, dz + g.r * 0.6 - D * 0.27),
           n = (y, b) => D - y * s - (b - Z) * c;
-        fits = pts.every(([a, y, b]) => n(y, b) > 1 && abs(a - X) < 0.93 * w * n(y, b) && abs(up(y, b, D, Z)) < (y ? 0.84 : 0.95));
+        fits = pts.every(([a, y, b]) => n(y, b) > 1 && abs(a - X) < 0.93 * w * n(y, b) && abs(up(y, b, D, Z)) < (y ? lid : 0.95));
         x = X;
         z = Z;
         if (fits) break;
       }
-      // too far away for both: the head is more important than the feet and than room below the hero
-      if (!fits) for (let k = 0; k < 30 && up(pts[0][1], pts[0][2], far, z) > 0.83 && up(0, 0, far, z) > (g.K.sits ? -0.76 : -0.84); k++) z -= 1;
+      // too far away for both: the head is more important than the feet, but the hero keeps room below him, for whoever hunts him from there
+      if (!fits) for (let k = 0; k < 30 && up(pts[0][1], pts[0][2], far, z) > lid + 0.03 && up(0, 0, far, z) > (g.K.sits ? -0.66 : -0.56); k++) z -= 1;
+      if (D >= giantWide.D) ((giantWide.D = D), (giantWide.t = 5));
       // the usual camera stops before the edge of the place; here it must go on, or the giant would be cut off
-      stayInside(hero.x, hero.z, hero.x, hero.z);
+      stayInside(hero.x, hero.z);
       inFrame(hero.x - stayInside.x, hero.z - stayInside.z);
       x += inFrame.x;
       z += inFrame.z + cam.D * 0.035;
@@ -871,19 +902,10 @@ function frameBody(g, dt) {
   giantLean.x += (x - giantLean.x) * q;
   giantLean.z += (z - giantLean.z) * q;
   giantTilt += (tilt - giantTilt) * q;
-  if (g && !camLead) camLead = lookToGiant;
-}
-// for camera() in look/draw.js. Others may take `camLead` for a scene and set it to null afterwards.
-function lookToGiant(cam, dt) {
-  const k = 1 - exp(-7 * dt);
-  turned(giantLean.x, giantLean.z);
-  cam.x += turned.x * k;
-  cam.z += turned.z * k;
-  if (!giants.length && hypot(giantLean.x, giantLean.z) < 0.05) camLead = null;
 }
 // soldiers of the field take the places of the dead: a giant lives on the army
 function feedBody(g) {
-  if (g.mode === 'rise' || tick % 6) return;
+  if (g.mode === 'rise' || g.shown || tick % 6) return;
   const want = g.max * (0.6 + (0.4 * g.hold) / g.hold0),
     lack = min(9, want - g.pop);
   const free = (i) => st[i] !== 2 && !dead[i] && !ty[i] && !fm[i] && py[i] < 0.5 && hypot(px[i] - g.x, pz[i] - g.z) < 60,
@@ -904,7 +926,7 @@ function feedBody(g) {
 }
 // soldiers from deeper inside move out into the holes; now and then one slips and climbs back
 function healBody(g, dt) {
-  if (g.mode === 'rise') return;
+  if (g.mode === 'rise' || g.shown) return;
   const n = g.extra0 - g.slot0;
   for (let k = 0; k < 14; k++) {
     const s = g.slot0 + ((R() * n) | 0);
@@ -942,13 +964,7 @@ function bodySoldiers(dt) {
     kO = 1 - exp(-14 * dt),
     lim = HALF - 0.8,
     top = giants.length ? slotTop : 0,
-    see = sight.on,
-    hx = sight.x,
-    hy = sight.y,
-    hz = sight.z,
-    dx0 = sight.dx,
-    dy0 = sight.dy,
-    dz0 = sight.dz,
+    quiet = giants.some((g) => g.shown),
     inv = 1 / dt;
   let loose = 0;
   for (let s = 0; s < top; s++) if (sWho[s] >= 0) sWho[s] = -2; // marks who is still there
@@ -965,36 +981,20 @@ function bodySoldiers(dt) {
         fat = M[o + 12];
       boneN[b]++;
       if (sLayer[s] && (i + tick) & 1) continue; // who sits inside is not seen
-      const X = sLoc[q] * fat,
+      let X = sLoc[q] * fat,
         Y = sLoc[q + 1] * M[o + 13],
         Z = sLoc[q + 2] * fat;
+      if (!quiet && !sLayer[s] && s % 61 === 0 && sTone[s] >= 0 && sTone[s] < 9) {
+        // a few never sit still: they crawl to and fro over the others
+        X += sLoc[q + 3] * 0.35;
+        Y += 1.7 * sin(clk * 0.8 + s) - 0.6;
+        Z += sLoc[q + 5] * 0.35;
+      }
       let x = M[o] + M[o + 3] * X + M[o + 6] * Y + M[o + 9] * Z,
         y = M[o + 1] + M[o + 4] * X + M[o + 7] * Y + M[o + 10] * Z - 0.6,
-        z = M[o + 2] + M[o + 5] * X + M[o + 8] * Y + M[o + 11] * Z - y * M[o + 14],
-        size = 1;
+        z = M[o + 2] + M[o + 5] * X + M[o + 8] * Y + M[o + 11] * Z - y * M[o + 14];
       if (y < 0) y = 0;
-      if (see) {
-        // where he would hide the hero he bends aside and is drawn small: the body opens like a curtain
-        const wx = x - hx,
-          wy = y + 0.6 - hy,
-          wz = z - hz,
-          t = wx * dx0 + wy * dy0 + wz * dz0;
-        if (t > 1.2) {
-          const ex = wx - dx0 * t,
-            ey = wy - dy0 * t,
-            ez = wz - dz0 * t,
-            e = sqrt(ex * ex + ey * ey + ez * ez) + 0.01;
-          if (e < 4.6) {
-            const f = 1 - e / 4.6,
-              p = (f * 2.6) / e;
-            x += ex * p;
-            y += ey * p;
-            z += ez * p;
-            size = clamp(1.25 - f * 2.4, 0, 1);
-          }
-        }
-      }
-      gSize[i] += (size - gSize[i]) * 0.3;
+      gSize[i] += (1 - gSize[i]) * 0.3;
       let k = 0.3 + sd[i] * 0.35;
       if (gTime[i] < 0.6) {
         gTime[i] += dt;

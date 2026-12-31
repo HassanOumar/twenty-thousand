@@ -223,7 +223,6 @@ on('step', () => (wokeN = 0));
 function win(b) {
   emit('win', b);
   winT = 0;
-  stop = 0.25;
   shake = 1.4;
   whiteFx = b.S ? 0.3 : 1; // a giant breaks into its soldiers: that must be seen
   snd.gong(1.3);
@@ -285,7 +284,6 @@ function hitHero(d, by) {
     emit('fall');
     state = 'dead';
     endT = 0;
-    stop = 0.18;
     slow = 0.35;
     snd.gong(0.55); // what is seen then is in look/theatre.js
   }

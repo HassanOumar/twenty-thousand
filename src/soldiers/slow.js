@@ -187,8 +187,7 @@ function slowWalk(dt, hx, hz, pace, kS, kT, kC) {
             az = fz[c];
           }
           const w = sin(clk * 0.6 + sd[i] * 37) * (d > 7 ? 0.42 : 0.1),
-            shy = dread.r > 0 && sd[i] > 0.12 ? clamp((d - dread.r) * 1.25, -0.8, 1) : 1,
-            s = s0 * (d > 30 ? 1.35 : 1) * shy * room[clampCell(px[i] + ax, pz[i] + az)];
+            s = s0 * (d > 16 ? 1.45 : 1) * room[clampCell(px[i] + ax, pz[i] + az)];
           bx = (ax - az * w) * s;
           bz = (az + ax * w) * s;
         } else {
@@ -388,7 +387,7 @@ function slowSee(n, back, dt, deep, nearW, most, farW, many) {
     }
     A[o + 12] = act[i];
     A[o + 13] = min(1, daze[i] * 3);
-    A[o + 14] = y < 0.02 && !body ? min(1, low[i]) : 0;
+    A[o + 14] = body ? 0 : y < 0.02 ? min(1, low[i]) : low[i] > 0.5 ? min(1, low[i], 1.7 - y * 1.77) : 0; // from 0.6 m down he turns on his back
     A[o + 15] = body ? 1 : pace[i];
     if (ty[i] === 1 && aw[i] > 0.1 && lamp < 230) lamps[lamp++] = at;
   });

@@ -389,6 +389,19 @@ const THING = (() => {
       }
       P([[42, 65, 1], [58, 65, 1], [50, 75, 1]], RED, { deep: 3, line: 3 });
     },
+    // what is used up at once: a bowl that steams, and a bang
+    soup: () => {
+      if (!ghost) for (const x of [36, 50, 64]) L([[x, 34, 0.3], [x - 5, 25, 1], [x + 4, 16, 1], [x - 1, 6, 0.2]], 4.4, JADE[0], 0.2);
+      P([[8, 44, 1], [92, 44, 1], [84, 68], [66, 86, 1], [34, 86, 1], [16, 68]], RED, { deep: 11 });
+      P([[34, 85, 1], [66, 85, 1], [62, 95, 1], [38, 95, 1]], RED, { soft: false, deep: 5, line: 3.4 });
+      P([[8, 44], [28, 37], [72, 37], [92, 44], [72, 51], [28, 51]], GOLD, { deep: 4 });
+      if (!ghost) L([[24, 66, 0.4], [50, 73, 1], [76, 66, 0.4]], 4, GOLD[0], 0.1);
+    },
+    salvo: () => {
+      for (let k = 0; k < 10; k++) turn(50, 50, (k * TAU) / 10, () => P([[46, 30], [50, k % 2 ? 1 : 10, 1], [54, 30]], k % 2 ? RED : GOLD, { deep: 4, line: 3 }));
+      O(50, 50, 23, GOLD, { deep: 9 });
+      if (!ghost) O(50, 50, 11, BONE, { deep: 4, line: 0 });
+    },
     // the brushes of the workshop: his own, a long thin one, a broom, one that burns
     'brush-round': () => PIC.brush(),
     'brush-reed': () => {

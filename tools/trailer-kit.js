@@ -101,6 +101,7 @@
     hero.hat = null;
     need = 1e12;
     prog.later = false;
+    THROUGH.on = 2; // the film looks from low down: whoever leans on him there does not hide him
     for (let k = 0; k < 900 && !risen(); k++) await sleep(20);
     for (let k = 0; k < 400 && (load.warmed !== place.id || chores.length || !settle()); k++) {
       prepare();

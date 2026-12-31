@@ -1,6 +1,8 @@
-// ───────── a player made of rules, who draws rings: for tests and balance (TT.bot(true); botDumb = true only runs about)
-let plan = null;
-on('reset', () => (plan = null));
+// ───────── a player made of rules, who draws rings: for tests and balance (TT.bot(true); botDumb = true only runs about), and the hero behind the title (showWay)
+let plan = null,
+  showBlows = 0, // seconds left for blows after a ring
+  showRings = 0;
+on('reset', () => ((plan = null), (showBlows = showRings = 0)));
 on('ring', () => plan && (plan.done = true));
 const crowdAt = (x, z) => (abs(x) > HALF - 2 || abs(z) > HALF - 2 ? 0 : cnt[clampCell(x, z)]);
 function pickRing() {
@@ -118,15 +120,68 @@ function ringWay() {
   if (plan && !plan.giant && tick % 12 === 0 && giants.some((g) => g.alive && g.marks.some((m) => hypot(m[0] - h.x, m[1] - h.z) < 16))) plan = null;
   if (!plan && h.hp >= h.max * 0.3 && tick % 12 === 0) plan = pickRing();
   if (!plan) return bot();
-  const x = h.x - plan.cx,
-    z = h.z - plan.cz,
+  const way = roundPlan();
+  if (h.cont > 2 && h.charges >= 1) dash2(Math.atan2(way[1], way[0]));
+  return way;
+}
+// on along the ring he has in mind, and back to it when he has come off
+function roundPlan() {
+  const x = hero.x - plan.cx,
+    z = hero.z - plan.cz,
     d = hypot(x, z) || 1,
-    off = (d - plan.R) / plan.R;
-  let vx = (-z / d) * plan.side - (x / d) * clamp(off * 3, -1.5, 1.5),
-    vz = (x / d) * plan.side - (z / d) * clamp(off * 3, -1.5, 1.5);
-  const l = hypot(vx, vz) || 1;
-  vx /= l;
-  vz /= l;
-  if (h.cont > 2 && h.charges >= 1) dash2(Math.atan2(vz, vx));
-  return [vx, vz];
+    off = clamp(((d - plan.R) / plan.R) * 3, -1.5, 1.5),
+    vx = (-z / d) * plan.side - (x / d) * off,
+    vz = (x / d) * plan.side - (z / d) * off,
+    l = hypot(vx, vz) || 1;
+  return [vx / l, vz / l];
+}
+// ── The hero behind the title shows what the game is about: he runs round the thickest crowd near him, closes the ring, and goes on to the next one.
+// On the way he dashes when they hold him, and after each ring he strikes a few blows. A ring begins the way he is running already, and never far from the
+// middle of the field.
+function pickShow() {
+  const h = hero;
+  let best = 0,
+    o = null;
+  for (let k = 0; k < 40; k++) {
+    const R0 = showRings ? rr(3.8, 6.6) : rr(3.4, 4.2), // the first one is small: whoever opens the page sees soon what this is about
+      a = R() * TAU,
+      d = R0 * rr(0.85, 1.15) + rr(0, 2),
+      cx = h.x + cos(a) * d,
+      cz = h.z + sin(a) * d,
+      side = (h.x - cx) * h.vz - (h.z - cz) * h.vx < 0 ? -1 : 1;
+    if (hypot(cx, cz) + R0 > HALF * 0.62) continue;
+    let inside = 0,
+      way = 0;
+    for (let q = 0; q < 20; q++) {
+      const x = cos((q / 20) * TAU) * R0,
+        z = sin((q / 20) * TAU) * R0;
+      way += min(6, crowdAt(cx + x, cz + z)) + (solid[clampCell(cx + x, cz + z)] ? 60 : 0);
+      inside += crowdAt(cx + x * 0.4, cz + z * 0.4) * 0.35 + crowdAt(cx + x * 0.75, cz + z * 0.75) * 0.65;
+    }
+    // how much of his run he would have to turn round
+    const turnBack = 1 - (((h.z - cz) * -side * h.vx + (h.x - cx) * side * h.vz) / d / (hypot(h.vx, h.vz) + 0.1) + 1) / 2,
+      s = ((inside / 20) * PI * R0 * R0 - way * 0.5) / (6 + abs(d - R0) * 1.5 + TAU * R0 + turnBack * 8);
+    if (s > best) {
+      best = s;
+      o = { cx, cz, R: R0, side, t: 0, on: false };
+    }
+  }
+  return o;
+}
+function showWay() {
+  const h = hero;
+  if (plan && (plan.done || (plan.t += 1 / 60) > (TAU * plan.R * 1.3) / 8 + 2)) {
+    if (plan.done) {
+      showBlows = 1.1;
+      showRings++;
+    }
+    plan = null;
+  }
+  showBlows -= 1 / 60;
+  if (!plan && showBlows <= 0 && tick % 6 === 0) plan = pickShow();
+  const way = plan ? round(roundPlan()) : bot(),
+    held = h.cont > 2;
+  if (plan && held && h.charges >= 1) dash2(Math.atan2(way[1], way[0]));
+  else if (tick % 5 === 0 && (!plan || h.cont > 5)) strike();
+  return way;
 }

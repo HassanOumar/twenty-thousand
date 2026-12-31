@@ -97,6 +97,33 @@ kbd.pad {
   left: calc(26 * var(--u));
   top: calc(18 * var(--u));
 }
+/* how many stand on the field, and for how long this night has lasted */
+#field {
+  position: absolute;
+  right: calc(26 * var(--u));
+  top: calc(18 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+#count canvas,
+#field canvas {
+  display: block;
+}
+#field b {
+  margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0 0;
+  padding: 0 0.6em 0.08em;
+  background: #f1e6cbd9;
+  color: #4a3f33;
+  font-weight: normal;
+  font-size: max(calc(13.5px * var(--big)), calc(25 * var(--t)));
+  line-height: 1.3;
+  font-variant-numeric: lining-nums tabular-nums;
+  clip-path: polygon(0 0, 100% 0, 98% 88%, 60% 100%, 3% 92%);
+}
+[data-hands='touch'] #field {
+  right: 58px; /* the pause is in the corner */
+}
 #tense {
   position: absolute;
   left: 50%;
@@ -108,6 +135,13 @@ kbd.pad {
   left: -46px;
   top: 0;
   width: 92px;
+}
+#edge {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(190, 28, 14, 0.75) 118%);
 }
 #mark {
   position: absolute;
@@ -363,6 +397,10 @@ kbd.pad {
   background: #efe3c8a0;
   top: calc(-150 * var(--u));
 }
+/* a thumb belongs to the lower half, and not on his face */
+#help .thumb {
+  top: max(96px, calc(190 * var(--u)));
+}
 #help .stick::after,
 #help .thumb::after {
   content: '';
@@ -391,10 +429,10 @@ kbd.pad {
   position: absolute;
   z-index: 0;
   right: calc(26 * var(--u));
-  top: calc(34 * var(--u));
+  top: calc(142 * var(--u) * var(--big));
   display: flex;
   align-items: center;
-  font-size: calc(27 * var(--t));
+  font-size: max(calc(14px * var(--big)), calc(27 * var(--t)));
   line-height: 1.25;
   transition: transform 0.33s ease-in;
 }
@@ -411,18 +449,35 @@ kbd.pad {
 .earned > div {
   position: relative;
   z-index: 0;
-  max-width: calc(330 * var(--u));
-  margin-right: calc(-22 * var(--u));
-  padding: calc(12 * var(--u)) calc(44 * var(--u)) calc(15 * var(--u)) calc(22 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  margin-right: calc(-14 * var(--u));
+  padding: calc(9 * var(--u)) calc(32 * var(--u)) calc(11 * var(--u)) calc(16 * var(--u));
   box-sizing: content-box;
   animation: slide 0.3s 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 .earned b {
   display: block;
-  font-size: 1.15em;
+  font-size: 1.3em;
+  line-height: 1.1;
 }
-.earned span {
-  color: var(--soft);
+.earned small {
+  display: block;
+  margin-top: 0.2em;
+  font-size: 1em;
+  color: var(--red);
+}
+.earned .gift {
+  position: relative;
+  animation: opens 0.34s 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+/* what a badge opens jumps out after the stamp */
+@keyframes opens {
+  from {
+    transform: scale(0.2) rotate(-20deg);
+    opacity: 0;
+  }
 }
 .earned.out {
   transform: translateX(130%);
@@ -478,6 +533,15 @@ kbd.pad {
 }
 [data-hands='touch'] #hud:not(.hide) ~ #tdash {
   display: block;
+}
+/* now he should dash */
+#tdash.beats {
+  animation: beats 0.6s ease-in-out 4;
+}
+@keyframes beats {
+  50% {
+    transform: scale(1.28);
+  }
 }
 #stop {
   display: none;
@@ -621,13 +685,6 @@ body[data-hands='touch'] #stop {
   transition: transform 0.1s;
   animation: deal 0.2s calc(var(--i) * 0.035s) backwards cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
-.card.none {
-  opacity: 0.72;
-  color: var(--soft);
-}
-.card.none .t {
-  margin: auto;
-}
 @keyframes deal {
   from {
     transform: translateY(70px) rotate(4deg);
@@ -647,12 +704,16 @@ body[data-hands='touch'] #stop {
   white-space: nowrap;
 }
 .card .kind b {
-  font-size: 1.36em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  font-size: 1.24em;
 }
-/* when it works: the same words on every card of this column */
-.card .kind i {
-  font-style: normal;
-  font-size: max(11.5px, calc(25 * var(--u)));
+.card .kind svg {
+  width: 1.35em;
+  height: 1.35em;
+  fill: #f8eed6;
 }
 .film {
   display: block;
@@ -661,11 +722,9 @@ body[data-hands='touch'] #stop {
 .card .pic {
   position: relative;
   width: 100%;
-  height: calc(240 * var(--u));
+  height: calc(252 * var(--u));
   min-height: 90px;
   margin-top: 6px;
-  display: grid;
-  place-items: center;
 }
 .card .pic .film {
   position: absolute;
@@ -673,18 +732,9 @@ body[data-hands='touch'] #stop {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0;
 }
 .card .obj canvas {
   display: block;
-}
-.card.sel .pic .film,
-.card.play .pic .film {
-  opacity: 1;
-}
-.card.sel .pic .obj,
-.card.play .pic .obj {
-  opacity: 0;
 }
 .card .pic em {
   position: absolute;
@@ -705,8 +755,9 @@ body[data-hands='touch'] #stop {
   display: flex;
   justify-content: center;
   align-items: center;
-  height: calc(66 * var(--u));
-  min-height: 28px;
+  gap: calc(8 * var(--u));
+  height: calc(82 * var(--u));
+  min-height: 34px;
 }
 .card .n canvas {
   flex: none;
@@ -745,7 +796,7 @@ body[data-hands='touch'] #stop {
 .card .pair b {
   display: block;
 }
-/* this very card makes a pair */
+/* this very card makes a pair, or is the right one just now */
 .card .pair.now {
   background: #ecc863;
 }
@@ -838,9 +889,29 @@ body[data-hands='touch'] #stop {
   border: 2px dashed #b5ab98;
   color: var(--soft);
 }
-/* the first night and the first three choices of a new player: what it does, nothing else */
-.easy .card .pair {
-  display: none;
+/* two cards for a new player: a large picture, the name, one sentence, nothing else */
+#cards.easy {
+  gap: calc(44 * var(--u));
+}
+.easy .card {
+  width: min(calc(600 * var(--u)), 44vw);
+  padding-bottom: calc(44 * var(--u));
+}
+.easy .card .pic {
+  height: calc(380 * var(--u));
+}
+.easy .card .pic em {
+  background: #2c7d5c;
+}
+.easy .card .pic em:not(.s0) {
+  background: #a26a14;
+}
+.easy .card .n {
+  height: calc(100 * var(--u));
+  min-height: 40px;
+}
+.easy .card .t {
+  font-size: max(calc(16px * var(--big)), calc(36 * var(--t)));
 }
 #pickhelp b {
   display: inline-block;
@@ -865,7 +936,12 @@ body[data-hands='touch'] #stop {
   margin-top: 0.3em;
   font-style: normal;
   font-size: max(calc(14px * var(--big)), calc(30 * var(--t)));
-  text-shadow: 0 0 6px var(--paper), 0 0 6px var(--paper), 0 0 10px var(--paper);
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0.05em 0.8em 0.15em;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 0.7em 1em 0.8em 0.9em / 1em 0.7em 0.9em 0.8em;
 }
 
 /* ───── the scroll that unrolls over the battle */
@@ -988,6 +1064,10 @@ body[data-hands='touch'] #stop {
   position: relative;
   pointer-events: auto;
 }
+/* a finger leaves no blue flash */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
 /* what is chosen gets a brush stroke under it */
 .go::after {
   content: '';
@@ -1007,23 +1087,54 @@ body[data-hands='touch'] #stop {
 }
 
 /* the map */
+/* the earth, cut open: a window on the long painting, which goes along and down behind it */
+.map .cut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  overflow: hidden;
+  background: #503c31;
+}
 .map .strip {
   position: absolute;
   left: 0;
   top: 0;
   cursor: pointer;
 }
+.map .lip {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 100%;
+  pointer-events: none;
+}
+.map .lip.up {
+  bottom: auto;
+  top: -1px;
+  transform: scale(-1);
+}
+#scroll.dive .cut {
+  overflow: visible;
+  box-shadow: 0 0 0 100vmax #47362d; /* no paper is seen while the earth comes nearer */
+}
+#scroll.dive .lip {
+  display: none;
+}
 #leaf.map {
   left: 0;
   right: 0;
 }
-.map .scene {
+.map .scene,
+.map .beside {
   position: absolute;
-  top: 0;
   opacity: 0;
   transition: opacity 0.4s;
 }
-.map .scene.in {
+.map .beside {
+  pointer-events: none;
+}
+.map :is(.scene, .beside).in {
   opacity: 1;
 }
 .map .man {
@@ -1040,6 +1151,33 @@ body[data-hands='touch'] #stop {
   display: flex;
   gap: calc(4 * var(--u));
 }
+.map .step {
+  position: absolute;
+  z-index: 3;
+  top: 46%;
+  left: 46px;
+  width: 54px;
+  height: 70px;
+  padding: 12px 17px;
+  background: var(--paper);
+  border-radius: 0.9em 0.7em 1em 0.8em / 0.8em 1em 0.7em 0.9em;
+}
+.map .step.on {
+  left: auto;
+  right: 46px;
+}
+.map .step svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map .step:disabled {
+  visibility: hidden;
+}
 .map .tags.right {
   left: auto;
   right: 46px;
@@ -1048,7 +1186,7 @@ body[data-hands='touch'] #stop {
 .map .here {
   position: absolute;
   z-index: 2;
-  top: calc(26 * var(--u));
+  top: calc(20 * var(--u));
   pointer-events: none;
 }
 .map .here h2 {
@@ -1059,6 +1197,14 @@ body[data-hands='touch'] #stop {
 }
 .map .here .go {
   pointer-events: auto;
+}
+.map .sign {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(20 * var(--u));
+  padding: calc(13 * var(--u)) calc(28 * var(--u)) calc(19 * var(--u)) calc(24 * var(--u));
 }
 .tag {
   display: flex;
@@ -1091,7 +1237,7 @@ body[data-hands='touch'] #stop {
   position: absolute;
   left: 46px;
   right: 46px;
-  bottom: 0;
+  bottom: 12px;
   height: 20%;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -1200,6 +1346,19 @@ body[data-hands='touch'] #stop {
 .take canvas {
   display: block;
 }
+/* it is there for the first time */
+.take em {
+  position: absolute;
+  right: -0.4em;
+  top: -0.55em;
+  padding: 0 0.45em;
+  font-style: normal;
+  font-weight: bold;
+  font-size: max(calc(12px * var(--big)), calc(24 * var(--t)));
+  color: #f8eed6;
+  background: var(--red);
+  transform: rotate(4deg);
+}
 .take small {
   display: block;
   font-size: max(calc(13px * var(--big)), calc(27 * var(--t)));
@@ -1261,6 +1420,10 @@ body[data-hands='touch'] #stop {
 }
 .opt canvas {
   display: block;
+}
+.opt .film {
+  height: max(48px, calc(112 * var(--u)));
+  border-radius: 4px;
 }
 .opt b {
   display: block;
@@ -1664,29 +1827,17 @@ body[data-hands='touch'] #stop {
   flex-flow: row wrap;
   align-items: center;
   justify-content: center;
-  gap: 0 calc(26 * var(--u));
+  gap: calc(8 * var(--u)) calc(26 * var(--u));
 }
 .after .news.slim ul {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   height: auto;
   display: block;
 }
 .after .news.slim li {
-  display: grid;
-  grid-template-columns: auto auto;
-  column-gap: calc(14 * var(--u));
   height: auto;
   text-align: left;
-  align-content: center;
-}
-.after .news.slim li canvas {
-  grid-row: 1 / 4;
-}
-.after .news.slim li b {
-  margin: 0;
-}
-.after .news.slim li span {
-  display: none;
 }
 .after .news.slim p {
   margin: 0;
@@ -1699,6 +1850,30 @@ body[data-hands='touch'] #stop {
   to {
     clip-path: inset(-10px -10px -10px -10px);
   }
+}
+/* how long he lasted: the heading; under it his longest */
+.after h2 {
+  white-space: nowrap;
+}
+.after .lasted {
+  display: flex;
+  align-items: baseline;
+  gap: calc(18 * var(--u));
+  margin-top: calc(14 * var(--u));
+  color: var(--soft);
+  font-size: max(calc(14.5px * var(--big)), calc(32 * var(--t)));
+  font-variant-numeric: lining-nums;
+}
+.after .lasted b {
+  color: var(--red);
+  font-size: 1.5em;
+}
+.after .lasted.record {
+  align-items: center;
+}
+.after .lasted .word {
+  display: block;
+  rotate: -2deg;
 }
 .after .score {
   margin: calc(34 * var(--u)) 0 calc(18 * var(--u));
@@ -1801,23 +1976,78 @@ body[data-hands='touch'] #stop {
   font-size: calc(26 * var(--t));
   line-height: 1.2;
 }
-.news li b {
-  font-size: 1.3em;
-  margin-top: 0.35em;
+/* the badge, an arrow, and what it opened */
+.news .opened {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  padding: 0;
 }
-.news li span {
-  color: var(--soft);
+.news.slim li .opened {
+  flex-direction: row;
+  gap: calc(20 * var(--u));
 }
-.news li em {
+.news .tx {
+  min-width: 0;
+}
+.news .from {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+.news .tx > * {
+  display: block;
   font-style: normal;
+}
+.news .tx small {
+  color: var(--soft);
+  font-size: 1em;
+}
+.news .tx b {
+  font-size: 1.55em;
+  line-height: 1.12;
+}
+.news .tx em {
+  margin-top: 0.15em;
   color: var(--red);
+  max-width: 19em;
+  text-wrap: balance;
+}
+/* the small ones: the thing, with its badge at the corner */
+.news .rest .opened {
+  position: relative;
+  flex: none;
+  display: block;
+  padding: 0 calc(10 * var(--u)) calc(8 * var(--u)) 0;
+}
+.news .rest .badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.news .opened:is(:hover, .sel) .gift {
+  scale: 1.08;
+}
+.news .gift {
+  display: block;
+  transition: scale 0.14s;
+}
+.news .stamped .gift,
+.news .stamped .arrow {
+  animation: opens 0.34s calc(var(--w) + 0.34s) cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+.news .stamped .arrow {
+  animation-delay: calc(var(--w) + 0.2s);
 }
 .news p {
   text-align: center;
   color: var(--soft);
   font-size: calc(26 * var(--t));
 }
-.news .stamped .badge {
+.news .stamped .badge,
+.news .stamped.opened > .badge {
   animation: stamp 0.26s var(--w) cubic-bezier(0.5, 0, 0.9, 0.5) both;
 }
 .goal {
@@ -1891,32 +2121,13 @@ body[data-hands='touch'] #stop {
 .story .tell h3 {
   margin: 0;
 }
+/* two rows of small pictures: the large one makes room, so that the buttons have a row of their own */
+.story:has(.shot:nth-child(10)) .big {
+  height: 44vh;
+}
 /* the only one is the large picture itself */
 .story .shot:only-child {
   display: none;
-}
-/* on a phone the pictures stand in one row that can be pushed */
-@media (max-height: 520px) {
-  .story .shots {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  .story .shot {
-    flex: 0 0 calc((100% - 8 * 14 * var(--u)) / 9);
-  }
-  /* few pictures: the row is no higher than the space above the buttons */
-  .story .shots {
-    margin-top: 6px;
-    max-height: 13vh;
-  }
-  .story .shot canvas {
-    width: auto;
-    max-width: 100%;
-    height: 11vh;
-  }
-  #press .claim {
-    margin-bottom: 0.4em;
-  }
 }
 /* what I know now (story/learned.js): the way down, one line under it */
 .learned .tell {
@@ -1935,6 +2146,7 @@ body[data-hands='touch'] #stop {
 }
 .learned .now {
   margin: 0;
+  text-align: center;
   font-size: max(calc(19px * var(--big)), calc(50 * var(--t)));
   line-height: 1.2;
 }
@@ -2019,12 +2231,20 @@ body[data-hands='touch'] #stop {
   position: absolute;
   left: 5%;
   top: 3%;
+  display: flex;
+  align-items: center;
+  gap: calc(40 * var(--u));
+}
+#leaf.badges h2 small {
+  color: var(--soft);
+  font-size: max(calc(13.5px * var(--big)), calc(26 * var(--t)));
+  font-weight: normal;
 }
 .shelf {
   position: absolute;
   left: 5%;
   top: 13%;
-  width: 70%;
+  width: 66%;
   height: 78%;
   display: grid;
   grid-auto-rows: 1fr;
@@ -2051,11 +2271,31 @@ body[data-hands='touch'] #stop {
   align-items: center;
   justify-content: center;
 }
-.badgeat .badge {
+/* the badge above on the left, over it what it opens */
+.badgeat .badge,
+.badgeat .gift {
+  position: absolute;
   transition: transform 0.12s;
 }
+.badgeat .badge {
+  left: 6%;
+  top: 5%;
+}
+.badgeat .gift {
+  right: 3%;
+  bottom: 7%;
+}
+.badgeat .badge:only-child {
+  inset: auto;
+}
+.badgeat.ok .gift {
+  filter: drop-shadow(0 0 1px #f6ecd2) drop-shadow(0 0 1px #f6ecd2);
+}
 .badgeat.sel .badge {
-  transform: scale(1.14);
+  transform: scale(1.1);
+}
+.badgeat.sel .gift {
+  transform: scale(1.22);
 }
 .badgeat::after {
   display: none;
@@ -2069,10 +2309,10 @@ body[data-hands='touch'] #stop {
 }
 .onebadge {
   position: absolute;
-  right: 4%;
+  right: 3.5%;
   top: 9%;
-  width: 19%;
-  height: 78%;
+  width: 23%;
+  height: 80%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2081,31 +2321,68 @@ body[data-hands='touch'] #stop {
   font-size: calc(28 * var(--t));
   line-height: 1.3;
 }
-.onebadge p,
-.onebadge h3 {
+.onebadge > * {
   max-width: 100%;
 }
+/* the thing large, its badge at the corner */
+.onebadge .pair {
+  position: relative;
+}
+.onebadge .pair .gift,
+.onebadge .pair .badge:only-child {
+  display: block;
+}
+.onebadge .pair .gift + .badge {
+  position: absolute;
+  left: -14%;
+  bottom: -8%;
+}
+.onebadge .pair .lock {
+  position: absolute;
+  right: -4%;
+  bottom: -4%;
+}
 .onebadge h3 {
-  font-size: 1.5em;
-  line-height: 1.15;
-  margin: 0.5em 0 0.35em;
+  font-size: 1.75em;
+  line-height: 1.1;
+  margin: 0.55em 0 0;
+}
+.onebadge h3 small {
+  display: block;
+  font-size: 0.56em;
+  font-weight: normal;
+  color: var(--soft);
+  margin-bottom: 0.1em;
+}
+.onebadge .sort {
+  margin-top: 0.3em;
+  color: var(--red);
+}
+.onebadge .how {
+  margin-top: 1.1em;
+  padding-top: 0.8em;
+  border-top: 2px solid #cbb98f;
+}
+.onebadge .how b {
+  display: block;
 }
 .onebadge .far {
-  margin-top: 0.7em;
+  margin-top: 0.3em;
   font-variant-numeric: lining-nums;
 }
 .onebadge .ink {
   width: 70%;
   height: 8px;
-  margin-top: 0.3em;
-}
-.onebadge .gives {
   margin-top: 0.8em;
 }
 .onebadge .when {
   margin-top: 0.5em;
   color: var(--soft);
   font-size: 0.88em;
+}
+/* what a badge has just opened, on the page where it is used */
+.justnow {
+  background: radial-gradient(closest-side, #f3cf6ab0, #f3cf6a60 70%, transparent);
 }
 /* the weapon book */
 .codex {
@@ -2121,6 +2398,10 @@ body[data-hands='touch'] #stop {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.codex .open {
+  position: absolute;
+  inset: 0;
 }
 .codex .left,
 .codex .right {
@@ -2224,6 +2505,117 @@ body[data-hands='touch'] #stop {
   margin: auto;
   text-align: center;
 }
+/* what can be pressed looks like it: a strip of lighter paper with an inked edge */
+.turn button:not(:empty),
+.after .acts.more .go,
+.after .pay .go,
+.set .foot .go,
+.set .back,
+.note .go:not(.first) {
+  padding: 0.18em 0.9em 0.26em;
+  text-align: center !important;
+  background: #fbf3dd;
+  border: 2px solid #a8946a;
+  border-radius: 0.5em 0.35em 0.6em 0.4em / 0.4em 0.6em 0.35em 0.5em;
+  white-space: nowrap;
+}
+.turn button:not(:empty):hover,
+.after .acts.more .go:hover,
+.after .pay .go:hover,
+.set .foot .go:hover,
+.set .back:hover,
+.note .go:not(.first):hover {
+  border-color: var(--ink);
+  background: #fffaea;
+}
+/* a place that has just opened is the largest news of a night */
+.placenew {
+  margin: 0.1em 0 0.5em;
+  font-size: calc(54 * var(--t));
+  line-height: 1.1;
+  color: var(--red);
+}
+.placenew small {
+  display: block;
+  font-size: 0.5em;
+  color: var(--ink);
+}
+/* a phone held sideways has one line for it, and what helps against the crowd can wait */
+.placenew.low {
+  margin: 0;
+  font-size: 20px;
+}
+.placenew.low small {
+  display: inline;
+  margin-right: 0.6em;
+  font-size: 0.8em;
+}
+.placenew.low ~ .fell {
+  display: none;
+}
+/* eleven pairs of two lines each: with larger letters they still have to fit into the book */
+.codex .two {
+  line-height: 1.02;
+}
+.codex .two span {
+  font-size: min(1em, calc(25 * var(--u)));
+}
+/* the next three badges, beside the wall */
+.nearly {
+  position: absolute;
+  right: 2.5%;
+  bottom: 9%;
+  width: 25%;
+  font-size: calc(23 * var(--t));
+  line-height: 1.15;
+}
+.nearly h3 {
+  margin: 0 0 0.3em;
+  font-size: 1.2em;
+  font-weight: normal;
+  color: var(--red);
+}
+.nearone {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: 100%;
+  padding: 0.25em 0;
+  text-align: left;
+  border-top: 2px solid #cbb98f;
+}
+.nearone > span:last-child {
+  flex: 1;
+}
+.nearone b {
+  display: block;
+  font-weight: normal;
+}
+
+.onebadge:has(+ .nearly) {
+  height: 52%;
+}
+.nearly ~ nav {
+  height: auto;
+}
+.earned em {
+  display: block;
+  font-style: normal;
+  font-size: 0.95em;
+}
+/* what a jar brings, when one points at it */
+.jars > span:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  bottom: 104%;
+  padding: 0.1em 0.7em 0.2em;
+  white-space: nowrap;
+  font-size: calc(24 * var(--t));
+  background: #fffaea;
+  border: 2px solid var(--p);
+  border-radius: 0.5em 0.35em 0.6em 0.4em;
+}
 .mymark {
   display: flex;
   align-items: center;
@@ -2232,6 +2624,22 @@ body[data-hands='touch'] #stop {
 }
 .turn button.first {
   text-align: center;
+}
+
+/* the sound was switched while no page shows it */
+#told {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  padding: 0.35em 1em 0.4em;
+  background: #f1e6cb;
+  color: var(--ink);
+  font-size: max(calc(17px * var(--big)), calc(30 * var(--t)));
+  clip-path: polygon(0 6%, 99% 0, 100% 92%, 62% 100%, 1% 94%);
+  pointer-events: none;
+  transition: opacity 0.2s;
 }
 
 /* settings */
@@ -2260,8 +2668,12 @@ body[data-hands='touch'] #stop {
 .row span {
   flex: 1;
 }
+.row:has(small) {
+  padding: calc(5 * var(--u)) 0 calc(9 * var(--u));
+}
 .row small {
   display: block;
+  line-height: 1.1;
   color: var(--soft);
   font-size: 0.88em;
 }
@@ -2284,6 +2696,10 @@ body[data-hands='touch'] #stop {
   border: 2.5px solid var(--ink);
   border-radius: 9% 5% 8% 6%;
   position: relative;
+}
+.row.level.off .ink,
+.row.level.off b {
+  opacity: 0.35;
 }
 .mark.on::after {
   content: '';
@@ -2314,6 +2730,13 @@ body[data-hands='touch'] #stop {
   box-shadow:
     0 0 0 3px var(--paper),
     0 0 0 6px var(--ink);
+}
+.set .foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(40 * var(--u));
+  font-size: calc(26 * var(--t));
 }
 .set .back {
   font-size: calc(30 * var(--t));
@@ -2453,138 +2876,6 @@ textarea {
   opacity: 0.85;
 }
 
-/* a phone held sideways */
-@media (max-height: 520px) {
-  /* wide and low, so that three of them stand above the fuse */
-  .card {
-    min-height: 0;
-    width: min(25vw, 212px);
-    padding: 8px 8px 12px;
-  }
-  .card .kind {
-    min-height: 35px;
-    padding-top: 4px;
-  }
-  .card .pic {
-    min-height: 0;
-    height: 74px;
-    margin-top: 3px;
-  }
-  .card .n {
-    min-height: 24px;
-  }
-  .card .t {
-    padding-top: 0;
-  }
-  .card:has(.pair) .last {
-    display: none;
-  }
-  .card .pair {
-    margin-top: 5px;
-  }
-  /* the shelf of the brushes needs the lower edge */
-  .benches ~ .turn {
-    left: auto;
-    right: 34px;
-  }
-  .benches ~ .turn > span {
-    display: none;
-  }
-  .map .low {
-    left: 34px;
-    right: 34px;
-    gap: 8px;
-  }
-  .map .low {
-    height: 27.5%;
-  }
-  .map .group .cap {
-    margin: 4px 0 4px;
-  }
-  .begin {
-    margin-top: 4px;
-  }
-  .set h2 {
-    display: none;
-  }
-  .set .cols {
-    margin: 0 0 8px;
-  }
-  .set:not(.text) .row {
-    min-height: 31px;
-  }
-  .set small {
-    line-height: 1;
-  }
-  .map .line {
-    min-height: 1.3em;
-  }
-  .news li span,
-  .after .ringside.less {
-    display: none;
-  }
-  .after .news:not(.slim) {
-    height: 74%;
-  }
-  .after .inkside {
-    bottom: 17%;
-  }
-  .after .inkside .go,
-  .after .news.slim p,
-  .after .news.slim .rest small {
-    display: none; /* the picture can be saved from the gallery */
-  }
-  .after .news.slim {
-    flex-wrap: nowrap;
-    bottom: 1%;
-    gap: 12px;
-  }
-  .after .news.slim li {
-    font-size: 13px;
-    max-width: 170px;
-  }
-  .after .news.slim .rest {
-    gap: 5px;
-    overflow: hidden;
-  }
-  .news li {
-    font-size: 13px;
-  }
-  .after .fell {
-    margin: 5px 0 0;
-    gap: 10px;
-  }
-  .after .fell canvas {
-    width: 78px;
-    height: 46px;
-  }
-  .after .fell p {
-    line-height: 1.15;
-  }
-  .after .way {
-    margin-top: 5px;
-  }
-  .after .way canvas {
-    height: 22px;
-  }
-  .onebadge {
-    font-size: 14px;
-    top: 3%;
-    height: 88%;
-  }
-  .shelf {
-    top: 14%;
-    height: 76%;
-  }
-  .shelfrow > span {
-    font-size: 13.5px;
-  }
-  .codex li {
-    font-size: 13px;
-    line-height: 1.12;
-    gap: 9px;
-  }
-}
 #err {
   position: fixed;
   inset: 0;
@@ -2621,25 +2912,28 @@ textarea {
   height: 33px;
   overflow: visible;
 }
-#gift path {
+#gift path,
+#askme path {
   fill: #f3e6c4;
   stroke: #1c1614;
   stroke-width: 2.6;
   stroke-linejoin: round;
 }
-#gift .q {
+#gift .q,
+#askme .q {
   fill: none;
   stroke: #c8321a;
   stroke-width: 4.4;
   stroke-linecap: round;
 }
 
-/* the choice is ready and waits for a calm moment */
+/* an upgrade is ready and waits until the player asks for it */
 #fuse.ready #gift {
   transform-origin: 50% 90%;
   animation: ready 1.1s ease-in-out infinite;
 }
-#fuse.ready #gift path:not(.q) {
+#fuse.ready #gift path:not(.q),
+#askme path:not(.q) {
   fill: #f0b93a;
 }
 #ask {
@@ -2660,13 +2954,39 @@ textarea {
   cursor: pointer;
 }
 #ask::after {
-  content: 'choose';
+  content: 'Upgrade';
 }
 #ask kbd {
   margin-right: 0.5em;
 }
 #fuse.ready #ask {
   display: block;
+}
+#askme {
+  position: absolute;
+  left: 100px;
+  top: calc(-74 * var(--u));
+  margin: 0;
+  padding: 0.12em 0.6em 0.2em;
+  border: 2px solid var(--ink);
+  background: #f0b93a;
+  white-space: nowrap;
+  font-size: max(calc(14px * var(--big)), calc(27 * var(--t)));
+  line-height: 1.3;
+  border-radius: 1em 0.7em 0.9em 0.8em / 0.8em 1em 0.7em 0.9em;
+  transform-origin: 0 100%;
+  animation: ready 1.1s ease-in-out infinite;
+}
+#askme svg {
+  display: block;
+  width: 30px;
+  height: 38px;
+  overflow: visible;
+}
+[data-hands='touch'] #askme {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 /* in the workshop, for somebody who has bought nothing yet */
 .bench .best {
@@ -2841,46 +3161,6 @@ textarea {
 .whos .shut p {
   color: #a4957a;
 }
-@media (max-height: 520px) {
-  .jars small {
-    display: none;
-  }
-  .benches {
-    top: 15%;
-    bottom: 13%;
-  }
-  .bench .next p {
-    font-size: 13px;
-    line-height: 1.15;
-  }
-  .bench .buy {
-    font-size: 13px;
-    line-height: 1.1;
-  }
-  .benches .rack small {
-    font-size: 11.5px;
-    line-height: 1;
-  }
-  .bench {
-    grid-template-columns: 14% 41% 1fr;
-  }
-  .bench .go {
-    white-space: nowrap;
-  }
-  .telltop {
-    top: 47px;
-    max-width: 96vw;
-    padding: 3px 14px 5px;
-    font-size: 14px;
-  }
-  .telltop.low {
-    top: auto;
-    bottom: calc(100% + 9px);
-  }
-  .whos small {
-    display: none;
-  }
-}
 /* the fuse is drawn for a screen of 1080 lines */
 @media (min-height: 1300px) {
   #fuse {
@@ -2888,207 +3168,96 @@ textarea {
   }
 }
 
-/* ───── an order of the Emperor: his seal, his words, what to do, a strip that burns down */
+/* ───── an order of the Emperor: the mark over the thing, or at the edge towards it (pages/order.js), and one line on paper */
+.orderway {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.orderway svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.orderway canvas {
+  position: absolute;
+  left: 22%;
+  top: 22%;
+  width: 56%;
+  height: 56%;
+}
+.orderway .disc {
+  fill: #f6ecd2;
+  stroke: var(--ink);
+  stroke-width: 15;
+}
+.orderway .nub {
+  fill: var(--ink);
+}
+.orderway .way,
+.orderway .time {
+  fill: none;
+  stroke: #e9b23c;
+  stroke-width: 8;
+}
+/* time runs: a pale way, and the ring that closes on it */
+.orderway.timed .way {
+  stroke: #cdbf9e;
+}
+.orderway.timed .time {
+  stroke: #e2452a;
+}
+.orderway:not(.timed) .time {
+  display: none;
+}
 .order {
   position: absolute;
   z-index: 0;
-  right: calc(26 * var(--u));
-  top: calc(20 * var(--u));
+  left: 50%;
+  top: calc(74 * var(--u));
+  translate: -50% 0;
   display: flex;
   align-items: center;
   gap: calc(16 * var(--u));
-  padding: calc(14 * var(--u)) calc(26 * var(--u)) calc(16 * var(--u)) calc(18 * var(--u));
-  font-size: max(calc(14px * var(--big)), calc(30 * var(--t)));
-  line-height: 1.15;
-  transform-origin: 100% 0;
+  padding: calc(9 * var(--u)) calc(30 * var(--u)) calc(11 * var(--u)) calc(20 * var(--u));
+  font-size: max(calc(17px * var(--big)), calc(38 * var(--t)));
+  line-height: 1.12;
+  white-space: nowrap;
 }
-/* the small scroll in the middle stays free; on a phone the paper lies below it anyway */
-@media (min-height: 520px) {
-  .order {
-    box-sizing: border-box;
-    max-width: calc(50vw - 262 * var(--u));
-  }
+.order canvas {
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
 }
 /* a danger has the word */
 .danger .order,
 .danger .earned {
   visibility: hidden;
 }
-[data-hands='touch'] .order {
-  right: 58px;
-}
 .order.hide {
   display: none;
 }
-.order .crown canvas {
-  display: block;
-  margin-left: calc(-40 * var(--u));
-  transform: rotate(-5deg);
+.order.won b {
+  font-weight: normal;
+  font-style: italic;
 }
-.order b {
-  display: block;
-  height: calc(46 * var(--u));
+.order.won canvas {
+  filter: grayscale(0.7);
+  opacity: 0.75;
 }
-.order p {
-  margin: 0.35em 0 0.3em;
-  font-size: 1.25em;
-  font-weight: bold;
+.order.lost b {
+  color: var(--red);
 }
-.order p:empty {
-  display: none;
-}
-.order .king {
-  display: block;
-  margin: 0 0 0.5em;
-  color: var(--soft);
-}
-.order .strip {
-  display: block;
-  height: max(8px, calc(13 * var(--u)));
-  background: #2a201a2e;
-}
-.order .strip i {
-  display: block;
-  position: relative;
-  height: 100%;
-  background: var(--ink);
-}
-.order .strip i::after {
-  content: '';
-  position: absolute;
-  right: calc(-13 * var(--u));
-  top: 50%;
-  width: calc(28 * var(--u));
-  height: calc(28 * var(--u));
-  transform: translateY(-50%);
-  border-radius: 46% 54% 50% 50%;
-  background: radial-gradient(#fff3c4 18%, #f3a92c 42%, #d8401c 68%, transparent 71%);
-}
-.order em {
-  min-width: 1.35em;
-  font-size: 2em;
-  font-style: normal;
-  font-weight: bold;
-  text-align: right;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-/* it comes from the middle, where one looks, and goes to its corner */
 .order.come {
-  animation: ordercome 1.5s cubic-bezier(0.6, 0, 0.25, 1);
+  animation: ordercome 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.25);
 }
 @keyframes ordercome {
-  0% {
-    transform: translate(calc(-50vw + 72%), 7vh) scale(1.6) rotate(-2deg);
+  from {
+    transform: translateY(-30px) scale(0.8);
     opacity: 0;
   }
-  12%,
-  58% {
-    transform: translate(calc(-50vw + 72%), 7vh) scale(1.3) rotate(-1deg);
-    opacity: 1;
-  }
-}
-.order.hot em,
-.order.hot p {
-  color: var(--red);
-}
-.order.hot {
-  animation: orderhot 1s infinite;
-}
-@keyframes orderhot {
-  0% {
-    transform: scale(1.14);
-  }
-  35%,
-  100% {
-    transform: scale(1.06);
-  }
-}
-.order.over {
-  animation: orderover 3s both;
-}
-.order small {
-  display: block;
-  margin-top: -0.3em;
-  font-size: 1em;
-  font-style: italic;
-  color: var(--soft);
-}
-/* what is at stake: mine on the left, his on the right */
-.order .stake {
-  display: flex;
-  gap: calc(22 * var(--u));
-  margin-top: calc(12 * var(--u));
-  font-size: max(calc(14px * var(--big)), calc(28 * var(--t)));
-  line-height: 1.05;
-}
-.order .stake span {
-  position: relative;
-  flex: 1 1 0;
-  display: flex;
-  align-items: center;
-  gap: calc(9 * var(--u));
-  color: #1f7a55;
-}
-.order .stake .mine {
-  flex: 0 1 auto;
-}
-.order .stake .his {
-  flex: 1 1 54%;
-  color: var(--red);
-}
-.order .stake canvas {
-  flex: none;
-}
-/* the words beside the picture */
-.order .stake q {
-  quotes: none;
-  text-wrap: balance;
-}
-.order.won small {
-  margin-top: 0.3em;
-}
-.order .stake .yes {
-  font-weight: bold;
-}
-.order .stake .no {
-  color: var(--soft);
-}
-.order .stake .no canvas {
-  filter: grayscale(1);
-  opacity: 0.5;
-}
-.order .stake .no::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 4%;
-  top: 48%;
-  height: calc(6 * var(--u));
-  background: var(--ink);
-  border-radius: 50%;
-  transform: rotate(-4deg);
-}
-.order.over b {
-  transform-origin: 20% 50%;
-  animation: stamp 0.24s cubic-bezier(0.5, 0, 0.9, 0.5) both;
-}
-@keyframes orderover {
-  0%,
-  80% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-40%) scale(1.1);
-    opacity: 0;
-  }
-}
-.orderway {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 120px;
-  height: 120px;
 }
 .captag {
   position: absolute;
@@ -3107,36 +3276,10 @@ textarea {
   font-weight: bold;
   font-size: max(calc(15px * var(--big)), calc(30 * var(--t)));
 }
-@media (max-height: 520px) {
-  .order.come {
-    animation-name: ordercomelow;
-  }
-  .order {
-    top: calc(74 * var(--u));
-    padding-block: calc(8 * var(--u)) calc(20 * var(--u));
-  }
-  .order b {
-    height: calc(62 * var(--u));
-  }
-  .order small {
-    display: none;
-  }
-}
 .ordered .earned {
-  top: calc(200 * var(--u));
+  top: calc(176 * var(--u) * var(--big));
 }
-/* on a phone it stays small, above the hero */
-@keyframes ordercomelow {
-  0% {
-    transform: translate(calc(-50vw + 78%), 0) scale(1.6);
-    opacity: 0;
-  }
-  12%,
-  58% {
-    transform: translate(calc(-50vw + 78%), 0) scale(1.15);
-    opacity: 1;
-  }
-}
+/* on a phone (phone.css) it stays small, above the hero */
 
 /* the night is decided (story/show.js): he falls, or the last giant does. No hint, badge or sign lies over that or over the way up into the sky */
 #hud,
@@ -3155,6 +3298,7 @@ textarea {
 
 /* ───── the master's yard (pages/yard.js): only the thing one tries, its three steps, what to do, and the way back */
 .yard #count,
+.yard #field,
 .yard #tense,
 .yard #foot,
 .yard #me,
@@ -3284,65 +3428,6 @@ textarea {
   inset: 0 -14px;
 }
 
-/* the page where one chooses, on a phone: smaller pictures and type, so every sentence fits */
-@media (max-height: 520px) {
-  .opts {
-    top: 15.5%;
-    bottom: 9.5%;
-    gap: 4px;
-  }
-  .opts > div {
-    gap: 5px 7px;
-  }
-  .opt {
-    gap: 6px;
-    padding: 2px 6px;
-  }
-  .opts:not(.who) .opt canvas {
-    width: 28px;
-    height: 28px;
-  }
-  .opts:not(.who) .opt b {
-    font-size: 13.5px;
-    line-height: 1.05;
-  }
-  .opts:not(.who) .opt i {
-    margin-top: 1px;
-    font-size: 12px;
-    line-height: 1.08;
-  }
-  .opts:not(.who) .opt .tick {
-    width: 15px;
-    height: 15px;
-    right: 3px;
-    top: 1px;
-  }
-  .opts h3 {
-    font-size: 15px;
-  }
-}
-
-/* the settings on a phone: four narrow columns instead of two high ones */
-@media (max-height: 520px) {
-  .set .cols {
-    gap: 18px;
-    margin: 6px 0 8px;
-  }
-  .set .cols > div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 18px;
-    align-content: start;
-  }
-  .set .cols > div > .pigs {
-    grid-column: 1 / -1;
-  }
-  .set .row {
-    font-size: calc(13.5px * var(--big));
-    gap: 8px;
-  }
-}
-
 /* "Art" (pages/art.js): a see-through page over the living picture, or tiles on paper */
 #scroll.slip.clear #sheet {
   background-color: transparent !important;
@@ -3350,9 +3435,46 @@ textarea {
 #scroll.slip #leaf.art {
   display: block;
 }
+#scroll.slip.clear,
 #leaf.live {
   touch-action: none;
   cursor: grab;
+}
+/* the paper that covers the picture while it changes lies below the page here, and its ring comes only when it takes long */
+body.atart #scroll {
+  z-index: 2;
+}
+body.atart #opening {
+  z-index: 1;
+  transition: opacity 0.12s;
+}
+body.atart #opening.gone {
+  transition: opacity 0.35s, visibility 0s 0.35s;
+}
+body.atart #opening svg {
+  opacity: 0;
+}
+body.atart:not(.unmet) #opening:not(.gone) svg {
+  animation: opening 1.5s cubic-bezier(0.45, 0.1, 0.55, 0.9) infinite, late 0.2s 0.7s forwards;
+}
+@keyframes late {
+  to {
+    opacity: 1;
+  }
+}
+#scroll.still {
+  --open: 0s;
+  transition: none;
+}
+.unknown {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#leaf.art:not(.live) :is(.arttop, .artend) .under {
+  display: none;
 }
 .arttop {
   position: absolute;
@@ -3393,7 +3515,14 @@ textarea {
   text-align: center;
 }
 .cap > div {
-  min-width: calc(420 * var(--u));
+  /* always as wide: the arrows stay below the pointer of whoever leafs */
+  width: clamp(170px, 100vw - 740px, calc(700 * var(--u)));
+}
+@media (max-width: 960px) {
+  .cap {
+    left: 0;
+    transform: none;
+  }
 }
 .cap b,
 .cap small,
@@ -3424,11 +3553,12 @@ textarea {
   right: 0;
   bottom: calc(26 * var(--u));
   display: flex;
-  flex-direction: column;
   align-items: flex-end;
-  gap: calc(14 * var(--u));
-  padding: calc(12 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u));
+  gap: calc(22 * var(--u));
   font-size: max(calc(14px * var(--big)), calc(29 * var(--t)));
+}
+.artend .go {
+  padding: calc(12 * var(--u)) calc(26 * var(--u)) calc(18 * var(--u));
 }
 .artbody.box {
   position: absolute;
@@ -3474,14 +3604,6 @@ textarea {
   gap: calc(44 * var(--u));
   bottom: 0;
   padding-bottom: calc(10 * var(--u));
-}
-@media (max-width: 1000px) {
-  .artend {
-    font-size: 13px;
-  }
-  .arttop nav {
-    gap: 2px 14px;
-  }
 }
 .artbody .none {
   grid-column: 1 / -1;

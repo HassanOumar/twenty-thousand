@@ -206,12 +206,14 @@ void main(){int id=gl_InstanceID;float i=float(id),a=h1(i+.3),b=h1(i+5.1),e=h1(i
     `uniform float uZ;out vec2 q;void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(q,uZ,1.);}`,
     `uniform vec3 uX,uY,uFw,uC;uniform vec2 uTan;in vec2 q;out vec4 o;void main(){vec3 r=normalize(uFw+uX*q.x*uTan.x+uY*q.y*uTan.y);o=vec4(uC*(exp(-pow(r.y/(r.y<0.?.07:.11),2.))+.25*exp(-abs(r.y)*7.)),0.);}`,
   );
-  const t = Math.tan(0.31);
-  for (const [far, v] of [
+  const t = Math.tan(0.31),
+    him = THRONE.reduce((d, p, n) => d + (p - eye[n]) * cam.f[n], 0) - 9; // no veil hangs through him who sits there: the half behind it would fade, the other half not
+  for (const [most, v] of [
     [85, 0.1],
     [125, 0.15],
     [175, 0.22],
   ]) {
+    const far = min(most, him);
     // how deep a point `far` metres in front of the eye lies
     const w = [0, 1, 2].map((n) => eye[n] + cam.f[n] * far),
       z = VP[2] * w[0] + VP[6] * w[1] + VP[10] * w[2] + VP[14],

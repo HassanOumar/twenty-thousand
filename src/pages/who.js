@@ -4,15 +4,15 @@
 const WHO = {
   // the game itself, one after the other
   draw: ['1. Draw rings', 'Run round soldiers, back to your own line. The ring explodes.'],
-  hits: ['2. Strike', 'Every third strike is strong. It sets off your weapons.'],
+  hits: ['2. Strike', '{strike}. Every third strike is strong and sets off your weapons.'],
   out: ['3. Get off the red', 'Red ground shows where you will be hit.'],
-  jade: ['4. Pick up jade', 'Broken soldiers drop it. Enough of it, and you choose an upgrade.'],
-  win: ['5. Beat the giant', 'Break soldiers until the last giant comes. Bring it down to win.'],
+  jade: ['4. Pick up jade', 'Broken soldiers drop it. Enough of it, and an upgrade waits for you.'],
+  win: ['5. Beat the giant', 'Break soldiers until the giant comes. Bring it down to win.'],
   powder: ['6. Spend gunpowder', 'Every night pays some, won or lost. It buys upgrades you keep.'],
   // signs on the ground: gold is mine, red means get out, ink arrows show where they run
   line: ['Your gold line', 'Cross it, and the ring explodes.'],
   circle: ['Dashed gold circle', 'Draw a ring round it.'],
-  dash: ['Ring at your feet', 'When it is full, you can dash.'],
+  dash: ['Ring at your feet', 'When it is full, you can dash. {dash}.'],
   flag: ['Flag', 'It fills with red. When it is full, the block attacks.'],
   red: ['Red circle', 'Something will hit here. Get out.'],
   lane: ['Red path', 'Soldiers will charge along it. Step aside.'],
@@ -24,7 +24,7 @@ const WHO = {
   ember: ['Sparks', 'Strikes give you sparks. Three make your next ring bigger.'],
   through: ['Perfect dash', 'Dash through a hit at the last moment. You get three sparks.'],
   arms: ['Weapons', 'They fire with every ring and every third strike.'],
-  order: ['Orders', 'The Emperor gives one now and then. Follow the gold arrow to stop it.'],
+  order: ['Orders', 'A round mark shows what to break. Do it before the red ring closes.'],
   captain: ['Captain', 'He strikes three times and gets tired. Then strike him.'],
   heart: ['Heart of a giant', 'When it glows, run in and strike it.'],
   giant: ['Giant', 'Draw rings round its feet until it falls.'],
@@ -76,6 +76,8 @@ const WHO = {
   swell: ['Red river', 'It is about to rise. Get off it.'],
   moon: ['Moonlight', 'Lead a giant into it, and it falls to its knee.'],
 };
+// held upright three names stand in one row
+const brief = (name) => (phone.up && { 'Signs on the ground': 'Signs', 'Common mistakes': 'Mistakes', 'How they attack': 'Attacks' }[name]) || name;
 const WHO_PAGES = [
   ['How to play', ['draw', 'hits', 'out', 'jade', 'win', 'powder']],
   ['Signs on the ground', ['line', 'circle', 'dash', 'flag', 'red', 'lane', 'arrows', 'wet', 'shrine']],
@@ -88,8 +90,15 @@ const WHO_PAGES = [
   ['Rain, fog, fireworks', ['pool', 'bolt', 'fog', 'lamp', 'crackers']],
   ['Snow, ice, moon', ['melt', 'flood', 'plates', 'icetide', 'silver', 'swell', 'moon']],
 ];
-// the first five leaves are for looking things up and are always open; kinds and formations open when they were met
-const hasMet = (id) => WHO_PAGES.slice(0, 5).some((p) => p[1].includes(id)) || !!save.get('foes.met.' + id, 0);
+// the first five leaves are for looking things up and open with the first nights; kinds and formations open when they were met
+// {strike} and {dash} in a sentence: how one does it with what one holds
+const keyed = (text) =>
+  text.replace(/\{(strike|dash)\}/g, (_, a) =>
+    hands.last === 'touch' ? (a === 'dash' ? 'Tap the round button' : 'Tap on the right') : hands.last === 'mouse' ? (a === 'dash' ? 'Right click' : 'Click') : `Press ${hands.sign(a)}`,
+  );
+// from which night on a leaf is there: a beginner finds two, not nine
+const WHO_FROM = [0, 0, 1, 3, 2];
+const hasMet = (id) => WHO_PAGES.slice(0, 5).some((p, k) => p[1].includes(id) && save.get('sum.nights', 0) >= WHO_FROM[k]) || !!save.get('foes.met.' + id, 0);
 
 // ── the small moving pictures
 const SIGHT_T = 4,
@@ -362,10 +371,14 @@ const SIGHTS = (() => {
       bang(g, 108, 58, 30, (t - 2.3) / 0.6);
       at.forEach((s) => swish(g, 80, 66, 26, (t - s) / 0.35));
       hero(g, x, 76, x < 78 ? t : undefined);
-      // the strip that burns down
-      const k = lerp(118, 60, clamp(t / 2.3, 0, 1));
-      stroke(g, [[30, 18], [118, 18]], 5, INK, 0.16);
-      if (n < 3) (stroke(g, [[30, 18], [k, 18]], 5, INK), disc(g, k, 18, 5, GOLD), disc(g, k, 18, 2.6, '#ff6a24'));
+      // the mark over it, and the ring that closes
+      if (n >= 3) return;
+      const k = 0.35 + 0.5 * clamp(t / 2.3, 0, 1);
+      poly(g, [[101, 27], [115, 27], [108, 37]], INK);
+      disc(g, 108, 17, 13, INK);
+      disc(g, 108, 17, 9.5, '#f6ecd2');
+      disc(g, 108, 17, 5, RED);
+      stroke(g, Array.from({ length: 21 }, (_, q) => [108 + sin((q / 20) * k * TAU) * 11.4, 17 - cos((q / 20) * k * TAU) * 11.4]), 3.4, RED);
     },
     captain(g, t) {
       const at = [0.4, 0.8, 1.7],
@@ -495,10 +508,16 @@ const SIGHTS = (() => {
           if (b <= 0) disc(g, 75 + sin(q * 5 + k) * 5, 44 - q * 28, 3 + q * 5, JADE, 0.5 * (1 - q));
           else if (b < 2) disc(g, lerp(75, 120, min(1, b)) + cos(k + t * 4) * 9, lerp(50, 56, min(1, b)) + sin(k + t * 4) * 7, 3.4, JADE, 0.7 * (1 - b / 2));
         }
-        poly(g, [[68, 56], [82, 56], [82, 70], [68, 70]], CLAY);
-        poly(g, [[72, 60], [78, 60], [78, 70], [72, 70]], INK);
-        stroke(g, [[61, 57], [66, 53], [75, 45], [84, 53], [89, 57]], 3.6, INK);
+        poly(g, [[68, 58], [82, 58], [82, 70], [68, 70]], CLAY);
+        poly(g, [[60, 60], [66, 49], [84, 49], [90, 60]], JADE);
+        stroke(g, [[60, 60], [66, 49], [84, 49], [90, 60], [60, 60]], 1.6, INK);
         stroke(g, [[64, 71], [86, 71]], 2.6, INK);
+        // its sign as in the night: a warm pot in a gold ring
+        disc(g, 75, 35, 12, GOLD);
+        disc(g, 75, 35, 9.6, '#f3ead4');
+        poly(g, [[69, 34], [81, 34], [79, 40], [71, 40]], JADE);
+        stroke(g, [[68, 33.6], [82, 33.6]], 1.8, JADE);
+        for (const x of [72.5, 77.5]) stroke(g, [[x, 31.5], [x + 1, 29.5], [x, 27.5]], 1.2, JADE);
       }, GOLD);
     },
     dash(g, t) {
@@ -1024,11 +1043,11 @@ pages.list.who = {
       this.from = o.from;
       if (o.at !== undefined) this.at = o.at;
     }
-    const s = innerHeight < 520 ? 0.5 : clamp(innerHeight / 1080, 0.6, 1.4),
+    const s = phone.size(),
       [name, ids] = WHO_PAGES[this.at];
-    pages.leaf.innerHTML = `<div class="head"><h2>${paper.word(name, Math.round(80 * s), { seed: 3 })}</h2></div>
-<ul class="whos n${ids.length > 8 ? 5 : ids.length < 7 ? 3 : 4}">${ids.map((id) => (hasMet(id) ? `<li><canvas data-sight="${id}"></canvas><b>${WHO[id][0]}</b><p>${WHO[id][1]}</p></li>` : '<li class="shut"><canvas></canvas></li>')).join('')}</ul>
-<nav class="turn">${this.at ? `<button class="go" data-do="prev">${WHO_PAGES[this.at - 1][0]}</button>` : '<span></span>'}<button class="go" data-do="back">Back</button>${WHO_PAGES[this.at + 1] ? `<button class="go" data-do="next">${WHO_PAGES[this.at + 1][0]}</button>` : '<span></span>'}</nav>`;
+    pages.leaf.innerHTML = `<div class="head"><h2>${paper.title(name, Math.round(80 * s), { seed: 3 })}</h2></div>
+<ul class="whos rolls n${ids.length > 8 ? 5 : ids.length < 7 ? 3 : 4}">${ids.map((id) => (hasMet(id) ? `<li><canvas data-sight="${id}"></canvas><b>${WHO[id][0]}</b><p>${keyed(WHO[id][1])}</p></li>` : '<li class="shut"><canvas></canvas><p>Not met yet</p></li>')).join('')}</ul>
+<nav class="turn">${this.next(-1) !== this.at ? `<button class="go" data-do="prev">${brief(WHO_PAGES[this.next(-1)][0])}</button>` : '<span></span>'}<button class="go" data-do="back">Back</button>${this.next(1) !== this.at ? `<button class="go" data-do="next">${brief(WHO_PAGES[this.next(1)][0])}</button>` : '<span></span>'}</nav>`;
     for (const li of pages.leaf.querySelectorAll('.whos li')) paper.under(li, { seed: li.textContent.length, tear: 3, shadow: 0, col: li.classList.contains('shut') ? '#e9dec1' : '#f6ecd2' });
     this.t = 0;
     this.tick(0);
@@ -1047,11 +1066,18 @@ pages.list.who = {
       if (w) drawSight(c.getContext('2d'), c.dataset.sight, this.t + 0.5, w, h);
     }
   },
+  // the next leaf in this direction on which there is anything yet, or this one
+  next(d) {
+    let n = this.at + d;
+    while (WHO_PAGES[n] && !WHO_PAGES[n][1].some(hasMet)) n += d;
+    return WHO_PAGES[n] ? n : this.at;
+  },
   flip(d) {
-    const n = clamp(this.at + d, 0, WHO_PAGES.length - 1);
+    const n = this.next(d);
     if (n === this.at) return;
     this.at = n;
     snd.turn?.();
+    pages.top();
     this.make();
     pages.dress();
     pages.focus(pages.leaf.querySelector(`[data-do="${d > 0 ? 'next' : 'prev'}"]`) || pages.leaf.querySelector('[data-do="back"]'));

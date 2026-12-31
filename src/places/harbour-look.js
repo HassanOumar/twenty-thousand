@@ -29,13 +29,24 @@ places.harbour.style = {
     return `${DRAIN}${CLAWS}uniform float uRain,uGold;uniform highp sampler2D uNearP;uniform vec4 uSea,uPier[8],uNet[8];
 float shoreAt(float x){return uSea.x+1.9*sin(x*.07+.6)+1.1*sin(x*.19+uT*.31)+.45*sin(x*.55-uT*.9);}
 // thin rows of waves: curved strokes that swell and end
-vec2 strokes(vec2 p,float n){p.y+=.9*sin(p.x*.42+uT*.5+n*3.)+.35*sin(p.x*1.13-uT*.8);float r=floor(p.y/1.15),v=fract(p.y/1.15)-.5;float h=fract(sin(r*127.1)*43758.5),x=p.x*.13+h*9.+uT*.05*(h-.5);float l=fract(x);float w=.20*smoothstep(.0,.25,l)*smoothstep(.85,.5,l);return vec2(smoothstep(w,w-.09,abs(v))*step(.02,w),step(.5,fract(r*.37)));}`;
+vec2 strokes(vec2 p,float n){p.y+=.9*sin(p.x*.42+uT*.5+n*3.)+.35*sin(p.x*1.13-uT*.8);float r=floor(p.y/1.15),v=fract(p.y/1.15)-.5;float h=fract(sin(r*127.1)*43758.5),x=p.x*.13+h*9.+uT*.05*(h-.5);float l=fract(x);float w=.20*smoothstep(.0,.25,l)*smoothstep(.85,.5,l);return vec2(smoothstep(w,w-.09,abs(v))*step(.02,w),step(.5,fract(r*.37)));}
+// one row of painted waves, drawn as from the side: they rise slowly and break to the right. x: how high its line stands at p.x, y: how near the tip that breaks
+vec2 swell(vec2 p,float n){float u=(p.x-.034*p.y*abs(p.y))/24.+fract(n*.618)*7.,i=floor(u),h=fract(sin(i*41.7+n*17.3)*4375.5),big=step(.40,h);u-=i;float k=u<.72?u/.72:(1.-u)/.28;k=u<.72?k*k*(1.6-.6*k):k*k*(3.-2.*k);
+ return vec2(1.3+.3*sin(p.x*.43+n*2.)+mix(1.5,5.6+4.2*h,big)*k*(.90+.10*sin(uT*.6+i*2.+n)),big*k);}
+// what the sea has left behind: a star, a shell, weed. c: colour, returns the ink; one thing in every second field of 7.5 m
+float flotsam(vec2 p,inout vec3 c){vec2 z=floor(p/7.5);float h=fract(sin(dot(z,vec2(12.9,78.2)))*43758.5),g=fract(h*37.),a=h*40.;if(h<.42)return 0.;vec2 l=p-(z+.5+.3*vec2(sin(h*91.),cos(h*57.)))*7.5;if(dot(l,l)>1.7)return 0.;l=mat2(cos(a),sin(a),-sin(a),cos(a))*l;
+ float r=length(l),A=atan(l.y,l.x);vec3 k;float d,o=0.;
+ if(g<.36){float s=pow(abs(cos(A*2.5)),2.5);d=r-.20-.62*s;k=vec3(.87,.60,.42);o=.7*step(s,.985)*0.+.8*step(.93,s)*step(.35,fract(r*7.))*step(r,.66);}
+ else if(g<.72){float y=l.y+.42;r=length(vec2(l.x,y));A=atan(l.x,y);d=max(r-.95-.035*cos(A*24.),(abs(A)-.80)*r);d=min(d,length(vec2(l.x*.8,y-.05))-.17);k=vec3(.97,.93,.84);o=.6*step(.36,abs(fract(A*3.8)-.5))*step(.2,r)+.35*step(.42,abs(fract(r*4.)-.5));}
+ else{d=9.;for(int i=-1;i<2;i++){float y=l.y+.1*float(i*i),w=l.x-float(i)*.10*(1.+2.*(y+1.))-.11*sin(y*5.+float(i)*2.);d=min(d,max(abs(w)-.085*smoothstep(1.05,.2,abs(y))-.02*sin(y*22.),abs(y)-1.));}k=vec3(.22,.34,.30);}
+ float in1=smoothstep(.03,-.03,d);c=mix(c,k*mix(vec3(1.),vec3(.42,.47,.60),uNit),in1);return max(o*in1,smoothstep(.075,.03,abs(d)));}`;
   },
   ground: `
  float s=shoreAt(p.x),d=s-p.y;f.hold=1.;
  vec3 sand=mix(uPap,uPap*vec3(.98,.88,.70),.75);
  if(p.y>38.){ // the quay: large flat stones
-  vec2 k=p*vec2(.42,.62);k.x+=floor(k.y)*.5;vec2 e=abs(fract(k)-.5);float id=fract(sin(dot(floor(k),vec2(12.9,78.2)))*43758.5);f.c=uPap*mix(vec3(.80,.83,.84),vec3(.90,.90,.87),id);f.ink+=.55*smoothstep(.455,.475,max(e.x,e.y))+.05*step(.8,id);f.key=0.;
+  vec2 k=p*vec2(.42,.62);k.x+=floor(k.y)*.5;vec2 e=abs(fract(k)-.5);float id=fract(sin(dot(floor(k),vec2(12.9,78.2)))*43758.5);f.c=uPap*mix(vec3(.80,.83,.84),vec3(.90,.90,.87),id);if(uNit>.02)f.c*=mix(vec3(1.),vec3(1.12,1.08,1.02)*(.80+.50*id*id)*(1.+.55*smoothstep(.47,.50,b.a*.5+w.r*.5)),uNit); // the moon on wet stones, each a little different
+  f.ink+=.44*smoothstep(.455,.475,max(e.x,e.y))*smoothstep(.36,.56,a.b*.6+w.a*.4)+.05*step(.8,id);f.c*=1.-.07*step(.62,texture(uDet,p*vec2(.019,.31)+id).b);f.key=0.;
   // the master's mark on one stone
   f.ink+=.8*smoothstep(.045,.02,abs(length(p-vec2(8.4,45.3))-.26));}
  else if(p.y>34.){float q=(p.y-34.)/1.;f.c=uPap*vec3(.74,.78,.80)*(1.-.10*fract(q));f.ink+=.75*smoothstep(.86,.90,fract(q));}
@@ -46,7 +57,11 @@ vec2 strokes(vec2 p,float n){p.y+=.9*sin(p.x*.42+uT*.5+n*3.)+.35*sin(p.x*1.13-uT
    f.c=mix(f.c,vec3(.80,.83,.80),br*smoothstep(.26,.03,al)*(.25+.75*wet)*uNit*.62);f.c+=vec3(.05,.07,.10)*uNit*wet*smoothstep(.3,.8,w.a);}
   // where high tides have stopped: long flat bows, one over the other, each with a thin line of what the sea has left there
   float ty=(p.y+2.6*sin(p.x*.061+.6)+1.5*sin(p.x*.153+2.*sin(p.y*.05))+(w.a-.5)*3.)/7.5,tf=1.-fract(ty),th=fract(sin(floor(ty)*57.3)*437.5);f.c*=1.-(.10+.06*th)*exp(-tf*3.2)*(1.-.6*uNit);f.ink+=(.30+.25*th)*smoothstep(.030,.004,abs(tf-.012))*smoothstep(.44,.60,a.b*.6+b.g*.4);f.ink+=.30*step(tf,.10)*step(.86,a.g)*step(.5,w.b);
-  float rp=abs(fract(p.y*.55+.5*sin(p.x*.21+w.r*5.)+b.a*3.)-.5);f.ink+=(.05+.13*wet)*smoothstep(.13,.07,rp)*smoothstep(.42,.62,w.a+a.r*.2);f.ink+=.22*step(.80,a.b)*step(.52,w.r);}
+  float rp=abs(fract(p.y*.55+.5*sin(p.x*.21+w.r*5.)+b.a*3.)-.5);float rk=smoothstep(.44,.52,w.a*.7+b.r*.3)*(1.-.7*wet);
+  f.ink+=(.05+.13*wet+.24*rk)*smoothstep(.13,.07-.05*rk,rp)*smoothstep(.42,.62-.12*rk,w.a+a.r*.2);
+  // the grain of the block the sand was printed from, and what lies high and dry is a shade lighter, with a cut edge
+  f.c*=1.+(.10*smoothstep(.49,.497,b.b*.4+w.r*.6)-.075*smoothstep(.56,.60,texture(uDet,vec2(p.x*.021,p.y*.62)).b))*(1.-wet);f.ink+=.22*step(.80,a.b)*step(.52,w.r);
+  f.ink+=.8*flotsam(p,f.c);}
  float some=texture(uNearP,gm(p)).r;if(some>.01)for(int i=0;i<${hbNets.length};i++){vec2 l=p-uNet[i].xy;float r=length(l);if(r<uNet[i].z){vec2 q=mat2(.7,.7,-.7,.7)*l*1.9;vec2 e=abs(fract(q+.25*sin(q.yx*1.3))-.5);float n=smoothstep(.42,.47,max(e.x,e.y));f.ink+=.9*max(n,smoothstep(uNet[i].z-.22,uNet[i].z-.1,r))*smoothstep(uNet[i].z,uNet[i].z-.1,r);}}
  float pier=0.,shade=0.,edge=93.-abs(p.x);vec4 R;if(some>.01)for(int i=0;i<${hbPiers.length};i++){vec2 l=abs(p-uPier[i].xy)-uPier[i].zw;float in2=max(l.x,l.y);edge=min(edge,in2);if(in2<0.){if(pier<.5)R=uPier[i];pier=1.;}vec2 m=abs(p-uPier[i].xy-vec2(.9,1.))-uPier[i].zw;shade=max(shade,step(max(m.x,m.y),0.));}
  if(pier<.5&&d>0.){
@@ -54,16 +69,19 @@ vec2 strokes(vec2 p,float n){p.y+=.9*sin(p.x*.42+uT*.5+n*3.)+.35*sin(p.x*1.13-uT
   // the rollers towards the land, so the painted waves come in; beside the piers it ends in a hem, and there one sees the rollers turn in the dark
   float t=clamp(d/26.,0.,1.),rz=p.y/4.8,v=fract(rz),up=.5+.5*cos(v*6.2832+.35*sin(p.x*.13+floor(rz+.5)*2.+uT*.7)),far1=smoothstep(.0,.6,t+(b.r-.5)*.10);
   vec3 pale=vec3(.60,.76,.78),deep=vec3(.075,.20,.37),mid=vec3(.17,.39,.57),foam=vec3(.965,.95,.885);
-  float wy=p.y-uT*.62+.75*sin(p.x*.23+.8)+.45*sin(p.x*.51+uT*.2),pr=wy/6.4,wn=floor(pr),e=(1.-fract(pr))*6.4;
-  // under the painted crest bands of blue follow its line, as in a print
-  vec3 cw=mix(mix(mid,pale,.25),deep,smoothstep(.3,4.6,e));float bd=abs(fract(e*.62+.10*sin(p.x*.9+wn*2.))-.5);cw=mix(cw,mix(pale,mid,smoothstep(.5,4.,e)),smoothstep(.36,.40,bd)*smoothstep(5.2,2.5,e));
-  cw=mix(cw*mix(vec3(1.),vec3(.72,.80,.90),far1),mix(pale,cw,.45),smoothstep(.30,.0,t));
-  float cr=step(.5,claws(vec2(p.x*.62+wn*11.3,(e-1.25)*.62),wn));cw=mix(cw,foam,max(cr*step(e,2.6),step(e,.34)));cw=mix(cw,deep*.6,smoothstep(.10,.03,abs(e-6.34)));
-  // the cloth itself: light where a roller lifts it, dark where it sags, creases across, seams
+  // the painted waves: each row covers the foot of the one behind it. h: height over the foot of the row, e: how deep under its line
+  float wy=(p.y-uT*.62)/7.4,wn=floor(wy)+1.,h=(2.-fract(wy))*7.4,sl;vec2 sw1=swell(vec2(p.x,h),wn);for(int i=0;i<2&&sw1.x<h;i++){wn-=1.;h-=7.4;sw1=swell(vec2(p.x,h),wn);}
+  vec2 sw2=swell(vec2(p.x+.5,h),wn);sl=(sw2.x-sw1.x)*2.;float e=(sw1.x-h)/sqrt(1.+sl*sl),tip=sw1.y,al=p.x+(sl<0.?-h:h*.5);
+  // flat planes: dark under the crest, lighter below, bands that follow the line, and the grain of the block
+  float gr=texture(uDet,vec2(p.x*.016+wn*.3,p.y*.34)).b,bd=abs(fract(e*.60+.05*sin(p.x*.8))-.5);vec3 cw=mix(deep,mid,smoothstep(-.05,.05,e-3.3-1.2*tip));
+  cw=mix(cw,pale,.92*smoothstep(.375,.405,bd)*step(e,6.4)*step(.9,e)*step(1.-e/6.4,.30+.70*step(.02,tip)+gr*.2));cw*=1.-.13*smoothstep(.50,.57,gr)+.06*smoothstep(.44,.38,gr);
+  cw=mix(cw*mix(vec3(1.),vec3(.74,.82,.92),far1),mix(pale,cw,.45),smoothstep(.30,.0,t));
+  float rw=.24+.95*tip*tip,cr=max(step(e,rw),tip>.30?step(.5,claws(vec2(al*.52+wn*11.3,(e-rw)*.52),wn)):0.);cw=mix(cw,foam,cr);cw=mix(cw,deep*.55,step(e,.13));
+  // the cloth itself: a little light where a roller lifts it, creases across, seams
   float sw=8.6,sx=p.x/sw+.21,si=floor(sx+.5),sd=(sx-si)*sw,cs=texture(uDet,vec2(p.x*.47+si*.3,p.y*.045+.2)).b;
-  cw*=(.70+.42*up)*(.955+.09*fract(sin(si*91.7)*437.5));cw+=vec3(.16,.19,.19)*smoothstep(.90,.995,up)*(.5+cs);cw*=1.+(smoothstep(.50,.62,cs)-.35)*.17*smoothstep(.95,.3,up);
-  float th=smoothstep(.055,.02,abs(abs(sd)-.26))*step(.42,fract(p.y*1.55));cw=mix(cw,foam,th*.85);float sk=smoothstep(.06,.02,abs(sd));
-  f.c=mix(cw,cw*mix(vec3(.55,.62,.8),vec3(1.),.35),uNit);f.c*=1.-.45*sk;
+  cw*=(.90+.13*up)*(.97+.06*fract(sin(si*91.7)*437.5));cw*=1.+(smoothstep(.50,.62,cs)-.35)*.09*smoothstep(.95,.3,up);
+  float th=smoothstep(.055,.02,abs(abs(sd)-.26))*step(.42,fract(p.y*1.55));cw=mix(cw,foam,th*.30);float sk=smoothstep(.06,.02,abs(sd));
+  f.c=mix(cw,cw*mix(vec3(.55,.62,.8),vec3(1.),.35),uNit);f.c*=1.-.22*sk;
   if(uRain>0.){vec2 g=p*.8,id=floor(g);float h=fract(sin(dot(id,vec2(12.9,78.2)))*43758.5),k=fract(uT*1.1+h),l=length(fract(g)-.5-.25*sin(vec2(h*40.,h*90.)));f.c=mix(f.c,vec3(.78,.86,.88),uRain*.6*(1.-k)*smoothstep(.035,.0,abs(l-k*.33)));}
   // the shallow foam: scallops with small claws, three rows that come and go
   float cl=.55*abs(sin(p.x*1.35+1.8*sin(p.x*.31)+uT*.5))+.28*abs(sin(p.x*3.7-uT*1.1));float f2=step(abs(d-3.1-1.1*sin(uT*.8)-cl*.8),.20+.16*sin(p.x*.8));
@@ -134,6 +152,41 @@ function hullOn(m, L, W, H, mat, deck, stern = 1.15) {
 let hbShipM = null,
   hbBoatM = null;
 const hbPosts = hbPiers.slice(0, 4).flatMap((p) => [-24, -8, 8, 24].flatMap((z) => [-1, 1].map((s) => [p[0] + s * (p[2] - 0.25), p[1] + z, s])));
+const hbPierThing = [
+  (m, x, z) => {
+    for (const [r, y] of [[0.66, 0.02], [0.6, 0.15], [0.52, 0.28]]) m.lathe([[r - 0.2, y], [r - 0.1, y + 0.13], [r, y + 0.07], [r, y]], 11, 0, y > 0.1 && y < 0.2 ? 13 : 12, x, z); // prettier-ignore
+  },
+  (m, x, z, s, q) => {
+    m.lathe([[0.45, 0], [0.7, 0.38], [0.6, 0.38], [0.56, 0.24], [0, 0.24]], 10, 0, 14, x, z); // prettier-ignore
+    for (let k = 0; k < 5; k++) {
+      const a = q(-0.6, 0.6),
+        o = (k - 2) * 0.19;
+      m.spike([x + o - a * 0.3, 0.36, z - 0.34], [x + o + a * 0.3, 0.42, z + 0.42], 0.13, 0.02, k % 2 ? 11 : 16);
+    }
+  },
+  (m, x, z, s, q) => {
+    for (let k = 0; k < 4; k++) m.box(x + q(-0.06, 0.06), 0.07 + k * 0.1, z, 0.42 - k * 0.05, 0.05, 0.75 - k * 0.09, 0, 14);
+    for (let k = -1; k < 2; k++) m.lathe([[0, 0.38], [0.11, 0.46], [0.11, 0.54], [0, 0.62]], 6, 0, 13, x + k * 0.12, z + k * 0.42); // prettier-ignore
+  },
+  (m, x, z, s) => {
+    for (const o of [0, 0.22])
+      m.box(x + s * o, 0.08 + o * 0.2, z, 0.045, 0.045, 1.5, 0, 12).box(x + s * o, 0.08 + o * 0.2, z - 1.75, 0.13, 0.03, 0.42, 0, 13);
+  },
+];
+// a gull: it looks out to sea
+const hbGull = (m, x, y, z, a) =>
+  putAt(m, x, y, z, a, (m) =>
+    m
+      .spike([0, 0.26, 0.42], [0, 0.34, -0.34], 0.07, 0.17, 16)
+      .spike([0, 0.36, -0.26], [0, 0.6, -0.36], 0.12, 0.1, 16)
+      .spike([0, 0.58, -0.42], [0, 0.55, -0.68], 0.045, 0.01, 17)
+      .spike([-0.13, 0.36, -0.12], [-0.05, 0.3, 0.62], 0.08, 0.02, 11)
+      .spike([0.13, 0.36, -0.12], [0.05, 0.3, 0.62], 0.08, 0.02, 11),
+  );
+const hbStore = (m, x, z, w, d, up) => {
+  m.box(x, 1.62 + up / 2, z, w, 1.62 + up / 2, d, 0, 10);
+  putAt(m, x, 0, z, 0, (m) => roofOn(m, w + 0.9, d + 0.9, 2.3, 3.2 + up, 11, 0.35));
+};
 function hbMesh() {
   const far = HALF + 90,
     m = new Mesh(),
@@ -172,6 +225,23 @@ function hbMesh() {
   for (const [x, z] of hbPosts) m2.box(x, 1, z, 0.11, 1.1, 0.11, 0, 14).lathe([[0.02, 2.55], [0.24, 2.4], [0.28, 2.15], [0.22, 1.9], [0.02, 1.85]], 7, 0, 17, x, z); // prettier-ignore
   for (const p of hbPiers)
     for (let z = -p[3] + 1; z < p[3]; z += 4.4) for (const s of [-1, 1]) m2.lathe([[0.2, -0.3], [0.19, 0.55], [0, 0.6]], 6, 0, 14, p[0] + s * (p[2] + 0.05), p[1] + z); // prettier-ignore
+  // what lies about on a pier, close to its edge and low enough to step over: coils of rope, baskets of fish, folded nets, oars; gulls on the outer posts
+  for (const [k, p] of hbPiers.slice(0, 4).entries())
+    [-29, -19, -13, -2, 3, 14, 19, 29].forEach((z, j) => {
+      const s = (j + k) % 2 ? 1 : -1,
+        X = p[0] + s * (p[2] - 0.72),
+        Z = p[1] + z;
+      if (abs(z) > p[3] - 2) return;
+      hbPierThing[(j * 3 + k) % 4](m2, X, Z, s, q);
+    });
+  for (const [k, p] of hbPiers.slice(4).entries())
+    for (const s of [-1, 1]) {
+      hbPierThing[(k + (s > 0 ? 1 : 3)) % 4](m2, p[0] + s * 7.6, p[1] - 1.5, s, q);
+      hbGull(m2, p[0] + s * (p[2] + 0.05), 0.6, p[1] - (s < 0 ? 1.6 : -2.8), q(0, 6));
+    }
+  // where the field ends the town goes on: storehouses, paler and paler
+  for (let x = -90; x <= 90; x += 20) hbStore(m, x + q(-3, 3), HALF + 9 + q(0, 3), 7.4, 3.6, q(0, 1.4));
+  for (const s of [-1, 1]) for (const z of [47, 60, 74, 88]) hbStore(m, s * (HALF + 8 + q(0, 3)), z, 4, 4.9, q(0, 1.2));
   hbShipM ||= (() => {
     const s = hullOn(new Mesh(), 6.6, 2.5, 2.1, 14, 12);
     s.box(0, 2.1, 4.3, 1.45, 0.75, 1.35, 0, 10);

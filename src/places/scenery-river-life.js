@@ -161,15 +161,15 @@ function reeds(s) {
     if (q() < 0.45) continue;
     s.begin();
     riverInk(s, R_REED, null);
-    for (let k = 0, n = 22 + ((q() * 16) | 0); k < n; k++) {
+    for (let k = 0, n = 26 + ((q() * 18) | 0); k < n; k++) {
       const X = x + (q() - 0.5) * 3.4,
         Z = z + (q() - 0.5) * 3.4,
         d = silver.at(X, Z);
       if (d < -1.6 || d > 1.3) continue;
       const a = q() * TAU,
-        h = 0.9 + q() * 0.8,
-        lean = 0.35 * q(),
-        w = 0.055;
+        h = 1.2 + q() * 1.1,
+        lean = 0.5 * q(),
+        w = 0.075;
       s.seed = min(0.98, q());
       const top = [X + cos(a) * lean, h, Z + sin(a) * lean],
         i = [s.vert(X - w, -0.1, Z, 0, 0.8, 0.6, 0, 0), s.vert(X + w, -0.1, Z, 0, 0.8, 0.6, 1, 0), s.vert(top[0] + w * 0.4, h, top[2], 0, 0.8, 0.6, 1, 1), s.vert(top[0] - w * 0.4, h, top[2], 0, 0.8, 0.6, 0, 1)]; // prettier-ignore
@@ -180,4 +180,46 @@ function reeds(s) {
       }
     }
   }
+}
+// Lotus in the quiet water by the banks: flat leaves with a golden rim, here and there a flower (R_LOTUS)
+function lotus(s) {
+  const q = s.rnd;
+  craneSpots().forEach(([x, z, a], j) => {
+    if (j % 3 !== 1) return;
+    s.begin();
+    const X = x + sin(a) * 3.1,
+      Z = z + cos(a) * 3.1;
+    for (let k = 0; k < 7; k++) {
+      const u = X + (q() - 0.5) * 4.6 * abs(cos(a)) + (q() - 0.5) * 1.6,
+        v = Z + (q() - 0.5) * 4.6 * abs(sin(a)) + (q() - 0.5) * 1.6,
+        d = silver.at(u, v),
+        w = 0.42 + 0.34 * q(),
+        t0 = q() * TAU;
+      if (d < 0.7 || d > 4) continue;
+      riverInk(s, R_LOTUS, min(0.98, q()));
+      const c = s.vert(u, 0.05, v, 0, 1, 0, 0, 0),
+        rim = [];
+      // a leaf is not closed: the slit shows where its stalk is
+      for (let i = 0; i <= 12; i++) {
+        const t = t0 + (i / 12) * (TAU - 0.5);
+        rim.push(s.vert(u + sin(t) * w, 0.09, v + cos(t) * w, sin(t) * 0.5, 0.86, cos(t) * 0.5, 1, 0));
+      }
+      for (let i = 0; i < 12; i++) s.o.i.push(c, rim[i], rim[i + 1]);
+      if (k > 1) continue;
+      for (const [n, r, h] of [
+        [8, 0.46, 0.22],
+        [6, 0.3, 0.42],
+      ])
+        // prettier-ignore
+        for (let i = 0; i < n; i++) {
+          const t = t0 + ((i + n * 0.1) / n) * TAU,
+            g = 0.32,
+            o = s.vert(u, 0.12, v, 0, 1, 0, 0, 1),
+            l = s.vert(u + sin(t - g) * r * 0.62, 0.12 + h * 0.5, v + cos(t - g) * r * 0.62, sin(t), 0.7, cos(t), 0.5, 1),
+            m = s.vert(u + sin(t + g) * r * 0.62, 0.12 + h * 0.5, v + cos(t + g) * r * 0.62, sin(t), 0.7, cos(t), 0.5, 1),
+            e = s.vert(u + sin(t) * r, 0.12 + h, v + cos(t) * r, sin(t), 0.7, cos(t), 1, 1);
+          s.o.i.push(o, l, e, o, e, m);
+        }
+    }
+  });
 }

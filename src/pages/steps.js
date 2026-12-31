@@ -63,6 +63,7 @@ const steps = (() => {
   function tick() {
     dt = clamp(run - last, 0, 0.5);
     last = run;
+    if (opt('nomeet')) return void (now && clear()); // hints are off
     // the cards, the first meetings (pages/meet.js), an order and the open heart of a giant have the word; when the night is won or a scene is on, nobody needs a hint
     // a giant is out of breath, a part of him glows, and nobody draws round it
     const foot = !botOn && glowing();
@@ -70,7 +71,7 @@ const steps = (() => {
       put('foot', `Draw round the glowing ${foot.word}`);
       // never on the heart, nor on the circle to be drawn round: then the words stand at the top
       const e = box.firstChild,
-        top = innerHeight - 96 * wordSize() - e.offsetHeight;
+        top = innerHeight - footRoom() - e.offsetHeight;
       if (wordsOnHeart(foot.g, foot.m, top, e.offsetWidth / 2)) box.classList.add('high');
       return;
     }
@@ -102,7 +103,7 @@ const steps = (() => {
     if (now === 'spark') clear();
     if (!now && tellTop.on) return; // one thing to read at a time
     if (!seen('dash')) {
-      if (stuckOn('dash', hero.cont > 2) && dashable()) put('dash', { mouse: 'Right click to dash', touch: 'Tap the seal to dash' }[hands.last] || `${hands.sign('dash')} Dash`);
+      if (stuckOn('dash', hero.cont > 2) && dashable()) put('dash', { mouse: 'Right click to dash', touch: 'Tap the round button to dash' }[hands.last] || `${hands.sign('dash')} Dash`);
       else if (now === 'dash' && run - from > 1.2) clear();
       return;
     }
@@ -140,7 +141,7 @@ const steps = (() => {
   };
   on('begin', begun);
   // whoever looks for the keys for the first time is not hurt meanwhile
-  on('step', () => !seen('run') && !botOn && hasScreen && state === 'play' && run < 25 && (hero.inv = max(hero.inv, 0.1)));
+  on('step', () => !seen('run') && !opt('nomeet') && !botOn && hasScreen && state === 'play' && run < 25 && (hero.inv = max(hero.inv, 0.1)));
   on('fall', () => ((now = ''), show(box, false)));
   on('ring', () => (done('ring'), now === 'long' && done('long')));
   on('shut', () => (t.foot = 0));
@@ -152,15 +153,6 @@ const steps = (() => {
   on('struck', (s) => s.hits && ++blows >= 3 && done('strike'));
   on('ringblast', (b) => b.ember >= 3 && done('spark'));
   on('chose', () => done('jade'));
-  on('giantrise', () => {
-    // the first meeting explains him (pages/meet.js); this is for whoever has switched those off
-    if (!seen('giant') && state === 'play' && opt('nomeet')) {
-      clear();
-      now = 'giant';
-      from = run;
-      html = '';
-    }
-  });
   on('giantfall', () => done('giant'));
   return {
     tick,
@@ -168,6 +160,10 @@ const steps = (() => {
     // a step that nobody does must not hold up everything else that is to be explained
     get busy() {
       return !!now && run - from < 7;
+    },
+    // a line of it stands at the lower edge
+    get low() {
+      return !!now && !box.classList.contains('athero') && !box.classList.contains('hide');
     },
     follow(X, Y) {
       if (now && box.classList.contains('athero')) box.style.transform = `translate(${X | 0}px,${Y | 0}px)`;

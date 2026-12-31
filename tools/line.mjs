@@ -1,5 +1,5 @@
 // Waiting in line. Several copies of the project may be at work on one computer, so a heavy program takes a ticket and waits for its turn: only a few
-// simulations run at once (tools/sim.mjs does this by itself, whoever uses it), and at most two test browsers are open. One line for all copies of the project.
+// simulations run at once (tools/sim.mjs does this by itself, whoever uses it), and at most three test browsers are open. One line for all copies of the project.
 // Only Windows has this line; elsewhere nobody waits.
 //   import { turn } from './line.mjs'; const giveBack = await turn('node');
 // A ticket is a named pipe: it exists exactly as long as the program that opened it, however that program ends, also when it is stuck or was stopped by force.
@@ -12,7 +12,7 @@ const PIPES = '\\\\.\\pipe\\';
 // So many at once, for all copies of the project together. `check` is for tools/check.mjs: it is short, and others wait for it.
 // `long` is one browser that may stay open for minutes, so that nobody who measures with --alone has to wait for it.
 // Not four simulations: with three browsers beside them 8 cores are full, and pages no longer open within 30 s.
-export const ROOM = { node: 3, check: 1, browser: 2, long: 1 };
+export const ROOM = { node: 3, check: 1, browser: 3, long: 1 };
 const TIGHT = 1.5e9; // with less free memory than this nobody new begins: a computer that has to swap stands still
 const nap = (ms) => new Promise((ok) => setTimeout(ok, ms)),
   alive = (pid) => {

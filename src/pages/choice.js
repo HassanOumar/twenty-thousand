@@ -19,14 +19,19 @@ const CHOICE = {
   },
   bring: {
     name: 'Start with',
-    why: 'One ring power and one weapon, from the first second on.',
+    why: 'You have it from the first second on.',
     list() {
       const can = bringable(),
         now = { ...lastBrought(), ...night.bring };
       return ['ring', 'weapon'].flatMap((kind) => can[kind].map((id) => ({ id, kind, has: true, name: UP[id].name, lines: [UP[id].steps[0]], on: now[kind] === id })));
     },
     heads: { ring: CARD_KIND.ring, weapon: CARD_KIND.weapon },
-    pic: (q, s) => thingPic(q.id, s),
+    film: true,
+    pic(q) {
+      const e = document.createElement('span');
+      e.innerHTML = filmTag(q.id, 1);
+      return e.firstChild;
+    },
     pick(q) {
       night.bring = { ...lastBrought(), ...night.bring, [q.kind]: q.id };
       save.set('bring.ring', night.bring.ring || null);
@@ -51,13 +56,13 @@ function howToGet(what) {
 }
 pages.list.choice = {
   make(o) {
-    if (o) Object.assign(this, { what: o.what || this.what, to: o.to, other: o.other });
+    if (o) Object.assign(this, { what: o.what || this.what, to: o.to, other: o.other, from: o.from });
     const C = CHOICE[this.what],
-      s = innerHeight < 520 ? 0.5 : clamp(innerHeight / 1080, 0.6, 1.4),
+      s = phone.size(),
       l = (this.l = C.list()),
       one = (q) => `<button class="go opt ${q.on ? 'on' : ''} ${q.has ? '' : 'shut'}" data-do="pick" data-id="${q.id}" aria-pressed="${!!q.on}"><span class="pics"></span><span class="tx"><b>${q.name}</b>${q.lines.map((t) => `<i>${t}</i>`).join('')}</span>${q.pays ? `<em>${q.pays}</em>` : ''}<svg class="tick" viewBox="0 0 40 40"><path d="M7 22l10 11L34 7"/></svg></button>`;
-    pages.leaf.innerHTML = `<div class="head"><h2>${paper.word(C.name, Math.round(80 * s), { seed: 3 })}</h2><p class="why">${C.why}</p></div>
-<div class="opts ${this.what}">${C.heads ? Object.keys(C.heads).map((k) => `<h3 style="--p:${C.heads[k].col}">${C.heads[k].name}<small>${C.heads[k].when}</small></h3><div>${l.filter((q) => q.kind === k).map(one).join('')}</div>`).join('') : `<div>${l.map(one).join('')}</div>`}</div>
+    pages.leaf.innerHTML = `<div class="head"><h2>${paper.title(C.name, Math.round(80 * s), { seed: 3 })}</h2><p class="why">${C.why}</p></div>
+<div class="opts rolls ${this.what}">${C.heads ? Object.keys(C.heads).filter((k) => l.some((q) => q.kind === k)).map((k) => `<h3 style="--p:${C.heads[k].col}">${C.heads[k].name}<small>${C.heads[k].when}</small></h3><div>${l.filter((q) => q.kind === k).map(one).join('')}</div>`).join('') : `<div>${l.map(one).join('')}</div>`}</div>
 <nav class="turn"><span></span><button class="go first" data-do="back">Done</button><span></span></nav>`;
     const big = Math.round((this.what === 'who' ? 120 : 76) * s);
     for (const b of pages.leaf.querySelectorAll('.opt')) {
@@ -65,9 +70,26 @@ pages.list.choice = {
       b.firstChild.append(C.pic(q, big));
       paper.under(b, { seed: q.id.length * 7, tear: 3, shadow: q.on ? 0.3 : 0, col: q.on ? '#f6dfa0' : q.has ? '#f6ecd2' : '#e9dec1' });
     }
+    // the same small films as on the cards of a night: all stand still, and the one that is pointed at moves
+    films.list = [];
+    if (C.film) {
+      films.still(pages.leaf);
+      this.runs = null;
+    }
     if (o) pages.focus(pages.leaf.querySelector('.opt.on') || pages.leaf.querySelector('.opt')); // the keys begin at what is chosen
   },
+  tick() {
+    if (!CHOICE[this.what].film) return;
+    const b = pages.leaf.querySelector('.opt.sel');
+    if (b !== this.runs) {
+      this.runs = b;
+      films.still(pages.leaf);
+      b ? films.show(b, true) : (films.list = []);
+    }
+    films.tick();
+  },
   back() {
+    if (this.from === 'after' && result && state !== 'play') return pages.open('after', result);
     pages.open('map', { to: this.to, other: this.other });
   },
   does: {

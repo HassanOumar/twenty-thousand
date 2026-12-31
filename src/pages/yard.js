@@ -63,6 +63,9 @@ DRILL.yard = { step: (f) => (f.a = f.a0) }; // it stands where it stands
 const aside = (() => {
   let keep = null;
   return {
+    get on() {
+      return !!keep;
+    },
     go(back) {
       keep = { night: { ...night }, place: place.id, face: faceTonight(night.id), state, back, ph: hero.ph, spun, cam: { ...cam } };
       save.aside();
@@ -267,7 +270,7 @@ const yard = (() => {
 ${steps()
   .map((t, i) => `<button data-n="${i + 1}" class="${i + 1 === on ? 'on' : ''}" tabindex="-1"><i>${i + 1}</i><span>${t}</span></button>`)
   .join('')}</div>
-<p class="tip">${TRY[name()]}</p><button class="out" tabindex="-1">${hands.last === 'touch' ? '' : hands.last === 'pad' ? '<kbd class="pad">Start</kbd> ' : '<kbd>Esc</kbd> '}Back</button>`;
+<p class="tip">${TRY[name()]}${hands.last === 'touch' ? '<br>Tap on the right to strike.' : ''}</p><button class="out" tabindex="-1">${hands.last === 'touch' ? '' : hands.last === 'pad' ? '<kbd class="pad">Start</kbd> ' : '<kbd>Esc</kbd> '}Back</button>`;
     const pic = box.querySelector('.thing span');
     for (const k of what.brush ? ['brush-' + what.brush] : parts()) pic.append(thingPic(k, what.pair ? Math.round(size * 0.72) : size));
     paper.under(box.querySelector('.slip'), { seed: 14, tear: 7, shadow: 0.35 });

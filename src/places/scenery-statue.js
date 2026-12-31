@@ -334,16 +334,18 @@ on('drawSolid', () => {
 });
 // ───────── the great moments of my places: the camera draws back until one sees the hero and what happens, and comes back by itself.
 //   lookAlso(x, y, z)   in every step as long as both shall be seen; y = how high it is
-const alsoSee = { list: [], x: 0, z: 0, on: false };
+const alsoSee = { list: [], x: 0, z: 0, k: 0 }; // x, z: how far it moves the camera (restView in look/draw.js), k: 0 to 1, how much it does
+const ALSO_FAR = 96; // metres: from further away one would not find the hero any more, and what is too far off then sends only its danger signs
 const lookAlso = (x, y, z) => alsoSee.list.push([x, y, z]);
+on('reset', () => (alsoSee.x = alsoSee.z = alsoSee.k = 0));
 on(
   'step',
   (dt) => {
     const a = alsoSee;
     let x = 0,
       z = 0;
-    a.on = a.list.length > 0 && hero.alive;
-    if (a.on) {
+    const seen = a.list.length > 0 && hero.alive;
+    if (seen) {
       // how far to the north, south, west and east of the hero the picture must reach; a high thing reaches further up.
       // The upper edge is where the bar of the fight ends, 0.41 of the distance to the north
       let [n, s, w, e] = [2, 13, 0, 0];
@@ -356,26 +358,19 @@ on(
         e = max(e, 4 + inFrame.x);
       }
       const wide = hasScreen ? W / H : 1.78,
-        D = min(max((n + s) / 0.73, (w + e) / (0.6 * wide)), 138);
+        D = min(max((n + s) / 0.73, (w + e) / (0.6 * wide)), ALSO_FAR);
       z = -clamp(n - 0.41 * D, 0, 0.26 * D) + 0.035 * D; // he himself stays well above the lower edge
       x = clamp((e - w) / 2, -0.27 * D * wide, 0.27 * D * wide);
       camWish(D);
-      camLead = lookToAlso;
     }
     a.list.length = 0;
     const q = 1 - exp(-2.4 * dt);
     a.x += (x - a.x) * q;
     a.z += (z - a.z) * q;
+    a.k += ((seen ? 1 : 0) - a.k) * q;
   },
   9,
 );
-function lookToAlso(cam, dt) {
-  const k = 1 - exp(-7 * dt);
-  turned(alsoSee.x, alsoSee.z);
-  cam.x += turned.x * k;
-  cam.z += turned.z * k;
-  if (!alsoSee.on && hypot(alsoSee.x, alsoSee.z) < 0.05) camLead = null;
-}
 on('step', () => {
   if (place.id !== 'pit' || king.t <= -king.wait || king.over) return;
   const h = king.head;

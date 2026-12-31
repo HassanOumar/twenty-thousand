@@ -2,7 +2,7 @@
 // When the block has taken its place near the hero its flag fills with red from the bottom, 8 to 12 seconds; when it is full they stamp,
 // lower their spears and run across the hero's ground. One flag is full after the other, so there is always a choice which block to ring first.
 //   f.flag    0 to 1, how full     f.fill    seconds it takes, 0 = it does not fill     f.bearer    who carries it, -1 = nobody
-//   f.point   where it points      f.phase   wake gather march flag stamp run kneel up wall
+//   f.point   where it points      f.phase   wake march flag stamp run kneel up wall
 //   events    flagup f (begins to fill) · flagfull f · sally f (they run) · flagfall { x, z, ring }
 // Whoever has no room at the front kneels: harmless, and free to be ringed.
 const BRACE = 1.05; // seconds between the full flag and the charge
@@ -68,8 +68,7 @@ function wayAcross(f, list) {
   for (let a = -1; a <= 1; a++)
     for (let c = -1; c <= 1; c++) {
       if (fields.has(fieldNo(ix + a, iz + c)) || !canStand(ix + a, iz + c)) continue;
-      const x = middle(ix + a),
-        z = middle(iz + c),
+      const [x, z] = askew(ix + a, iz + c),
         off = offLine(hero.x, hero.z, f.x, f.z, x, z);
       if (off > bs || hypot(x - hero.x, z - hero.z) < 7 || underGiant(x, z)) continue;
       if (list.some((g) => g !== f && offLine(g.x, g.z, f.x, f.z, x, z) < 8.4)) continue;
@@ -139,6 +138,15 @@ function nextFlag(list, far = 19) {
   }
   return b;
 }
+// one more crowd comes, now: the nearest raises its flag, and it fills in `sec` seconds. false = none is there that could run
+function rush(sec = 5) {
+  const f = dir.backT > 0 || still() || tired() ? null : nextFlag(hosts(), 26);
+  if (!f) return false;
+  f.fill = sec;
+  f.flag = 0.001;
+  emit('flagup', f);
+  return true;
+}
 function stepFlags(dt) {
   dir.hush -= dt;
   const calm = dir.backT > 0 || dir.hush > 0 || arenaNow()?.quiet || dir.captain?.duel?.t < 22 || still() || tired(),
@@ -147,7 +155,7 @@ function stepFlags(dt) {
     if (f.bearer === undefined || tick % 6 === f.id % 6) findBearer(f);
     f.point = f.look;
     if (f.mode === 0) {
-      f.phase = f.wave ? 'wall' : f.gather ? 'gather' : 'wake';
+      f.phase = f.wave ? 'wall' : 'wake';
       f.flag = f.wave ? min(1, f.mt / f.wait) : 0;
     } else if (f.mode === 1) {
       if (f.fill) {

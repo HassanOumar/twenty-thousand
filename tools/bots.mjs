@@ -25,7 +25,7 @@ export const brain = `(() => {
   // older builds do not have everything yet
   const omensNow = () => (typeof omens === 'object' ? omens : []),
     wetAt = (x, z) => typeof isWet === 'function' && isWet(x, z),
-    viewYaw = () => (typeof turn === 'object' ? turn.yaw : 0); // the keys steer in the picture, which may have turned (look/turn.js)
+    viewYaw = () => (typeof turn === 'object' ? turn.yaw || 0 : 0); // the keys steer in the picture, which may have turned (look/turn.js)
   // hit: how often the hand strikes when somebody is in reach; time: of so many heavy blows he tries to dash right through one, off: by so many seconds he is
   // too early or late; jobs: of so many orders of the Emperor he does something about it
   const log = { ups: [], rings: [], by: {}, giant: 0, giantDown: 0, low: 1, cut: 0, goals: 0, inRings: 0, sizes: [] },
@@ -345,7 +345,7 @@ export const brain = `(() => {
     for (let k = 0; k < 8; k++) {
       // where the eight directions of the keys lead on the ground: the picture may have turned, and what he holds already goes on as it was
       const q = (k * PI) / 4,
-        a = q - (Math.round(cos(q)) === hx && Math.round(sin(q)) === hz ? hands.yaw || 0 : viewYaw()),
+        a = q - (Math.round(cos(q)) === hx && Math.round(sin(q)) === hz ? 0 : viewYaw()),
         c = cos(a),
         s0 = sin(a);
       // (awc counts those who sit in a giant, too: round his golden circle and to his heart nobody is afraid of them)
@@ -419,6 +419,7 @@ export const brain = `(() => {
   }
   // one step of his eyes and hands, without the step of the game
   function act() {
+    if (typeof waits === 'function' && waits() && !pending) askChoice(); // an upgrade waits until one asks for it
     if (pending) {
       const can = [0, 1, 2].filter((q) => opts[q]);
       let i = can[floor(R() * can.length)];

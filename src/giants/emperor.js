@@ -4,8 +4,54 @@
 // head lies on the floor before the hero, the mouth falls open, and in there burns the lamp (giants/fight.js). Every phase costs him a hand; with the
 // empty sleeves he strikes on. At the end the armour opens to both sides, and the middle stays free (story/tale.js puts somebody there).
 const EB = { BASE: 0, KNEE: 1, CHEST: 3, HEAD: 4, BEARD: 5, CROWN: 6, CHAIN: 7, ARM: 14, FORE: 16, PALM: 18, FING: 20 };
+// what is painted on him (giants/giant-ink.js): black lacquer with edges of gold, a skirt of dark red, a face like a mask of ice
+const lamella = (u, v) => {
+  // armour: rows of plates, each with a thin light along its lower edge
+  const [e, f] = scaly(u, v, 0.12);
+  return dyed(dyed([0.12, 0.13, 0.22], HUES.lack, soft(0.1, 0.5, f)), HUES.bronze, soft(0.18, 0.05, f) * 0.8 * (1 - e * 0.3));
+};
+const clouds = (q, n, k, cloth) => dyed(cloth, HUES.gold, soft(0.62, 0.72, sin(q.y * k) * cos(q.a * n)));
+const EMPERORSKIN = {
+  base: (q) => (q.t < 0.14 ? HUES.gold : dyed(HUES.red, HUES.wine, lick(sin(q.a * 11), 0.35, 0.3))),
+  knee: (q) => (q.t < 0.07 ? HUES.pale : clouds(q, 3, 1.05, dyed(HUES.red, HUES.wine, lick(sin(q.a * 7 + q.t), 0.3, 0.3)))),
+  // One bold stroke of gold from shoulder to shoulder: a wave that begins thin and ends in a head with an eye and a horn. From above one
+  // sees little of the chest but its upper part, so the stroke is drawn on what the camera sees: x to the side, y up in the picture (metres)
+  chest(q) {
+    if (q.c < 0) return HUES.lack;
+    if (q.t < 0.1 || q.t > 0.975) return HUES.pale;
+    const x = q.x,
+      y = 9.1 * q.t - 0.76 * (q.z - 0.2),
+      w = ((x + 5.6) / 10.2) * TAU,
+      head = hypot(x - 6.5, y - 4.4),
+      half = 0.42 + (0.62 * (x + 8.6)) / 15;
+    if (q.t > 0.5) {
+      if (head < 0.45) return [0.75, 0.9, 1, 1];
+      if (head < 1.4 || hypot(x - 7.6, y - 3.5) < 0.85) return HUES.pale;
+      if (x > 7 && x < 8.8 && abs(y - 5.3 - (x - 7) * 0.9) < 0.42) return HUES.pale; // the horn
+      if (x > -8.6 && x < 6.5 && abs(y - 3.9 - 1.9 * cos(w)) < half * hypot(1, 1.17 * sin(w))) return HUES.pale;
+    }
+    return lamella(x * 0.62 + 20, q.y * 0.55);
+  },
+  head(q) {
+    const x = abs(q.x),
+      y = q.y;
+    if (q.c < 0.22 || y > 8.7) return HUES.ink; // his hair
+    if (hypot((x - 1.75) * 0.85, y - 6.05) < 1.02) return HUES.soot; // dark sockets, so that the eyes burn
+    if (abs(y - 7.35 - (x - 0.4) * 0.34) < 0.42 && x > 0.4) return HUES.ink; // brows like roofs
+    if (abs(y - 4.1 + x * 0.42) < 0.36 && x > 0.2 && x < 2.9) return HUES.ink; // a moustache
+    if (x < 0.75 && y > 2.75 && y < 3.4) return HUES.red;
+    return dyed([0.86, 0.9, 0.95, 0.92], HUES.pall, max(soft(2.6, 4, x) * 0.7, lick(x - 0.62, 0.16, 0.14) * soft(4.4, 4.8, y) * soft(6.4, 5.8, y) * 0.8)); // hollow cheeks, a narrow nose
+  },
+  beard: (q) => dyed(HUES.ink, [0.3, 0.32, 0.42], lick(sin(q.a * 3), 0.2, 0.2) * 0.6),
+  crown: (q) => (q.t > 0.9 || q.t < 0.08 || abs(q.s) > 0.93 ? HUES.pale : HUES.lack),
+  bead: (q) => ((q.t * 3) % 1 < 0.5 ? HUES.ivory : [0.35, 0.72, 0.75, 0.8]),
+  arm: (q) => (q.t < 0.34 ? ((q.t * 8.8) % 1 > 0.62 ? HUES.pale : HUES.lack) : lamella(q.a * 1.4, 8 - q.y * 0.5)), // three great plates on the shoulder
+  fore: (q) => (q.t > 0.8 ? HUES.pale : clouds(q, 2, 0.9, HUES.lack)), // a wide sleeve with a wide hem
+  palm: (q) => dyed(HUES.bone, HUES.pall, max(soft(0.2, 0.05, q.t), lick(sin(q.x * 2.2), 0.2, 0.2) * soft(0.6, 0.9, q.t)) * 0.7),
+  finger: (q) => (q.t > 0.58 ? dyed(HUES.gold, HUES.pale, soft(0.6, 0.9, q.t)) : dyed(HUES.bone, HUES.pall, soft(0.18, 0.04, q.t) * 0.8)),
+};
 const EL = { arm: 11.5, fore: 12, chest: 14.5 };
-// What makes an emperor is worn by those who sit in him (`dye`): a black robe with hems of gold, a dark red one below it, a golden dragon
+// What makes an emperor is painted on him: black armour with edges of gold, a dark red skirt below it, a golden dragon
 // across the chest, a pale face behind strings of beads.
 const FRONT = 4.4; // he is open behind; nobody ever sees that
 giantKinds.emperor = {
@@ -182,36 +228,19 @@ giantKinds.emperor = {
     },
   },
   acts: true,
+  cold: true, // the cold light along his edge (giants/giant-ink.js)
   sits: true, // he does not come: one goes to him
   rears: true,
   shell: true,
   climb: 12,
-  far: 82, // not further than with the others, even if the crown is cut off now and then: the hero has to judge where the hand falls
+  far: 90, // a little further than with most: his face stays below the scroll with the rings; more, and the hero could no longer judge where he stands
   loom: 0.08,
   at: () => (place.id === 'palace' ? [0, -116] : null),
   bones(S) {
     const sk = (l) => l.map((k) => [k[0], k[1] * S, k[2] * S, (k[3] || 0) * S]),
       b = [],
       // folds of heavy cloth: dark and light strokes that run down
-      folds = (n, k) => (t, s, c) => (sin(atan2(s, c) * n + t * k) > 0.35 ? 0 : 0.75),
-      // One bold stroke of gold from shoulder to shoulder: a wave that begins thin and ends in a head with an eye and a horn. From above one
-      // sees little of the chest but its upper part, so the stroke is drawn on what the camera sees: x to the side, y up in the picture (metres)
-      dragon = (t, a) => {
-        const k = t < 0.84 ? 0 : t < 0.96 ? (t - 0.84) / 0.12 : 1 + (t - 0.96) / 0.04, // the skin of the chest, see below
-          rx = k < 1 ? 9.8 - 4.3 * k : 5.5 - 3.1 * (k - 1),
-          rz = k < 1 ? 5.4 - 1.6 * k : 3.8 - 1.4 * (k - 1),
-          x = rx * sin(a),
-          y = 9.1 * t - 0.76 * rz * cos(a);
-        if (t < 0.55 || cos(a) < 0) return 0;
-        const head = hypot(x - 6.5, y - 4.4);
-        if (head < 0.45) return DYE.RED;
-        if (head < 1.35 || hypot(x - 7.6, y - 3.5) < 0.8) return DYE.GOLD;
-        if (x > 7 && x < 8.8 && abs(y - 5.3 - (x - 7) * 0.9) < 0.4) return DYE.GOLD; // the horn
-        if (x < -8.6 || x > 6.5) return 0;
-        const w = ((x + 5.6) / 10.2) * TAU,
-          half = 0.35 + (0.6 * (x + 8.6)) / 15;
-        return abs(y - 3.9 - 1.9 * cos(w)) < half * hypot(1, 1.17 * sin(w)) ? DYE.GOLD : 0;
-      };
+      folds = (n, k) => (t, s, c) => (sin(atan2(s, c) * n + t * k) > 0.35 ? 0 : 0.75);
     b[EB.BASE] = {
       len: 8 * S,
       up: -1,
@@ -220,7 +249,7 @@ giantKinds.emperor = {
       head: 1,
       tilt: 0.2,
       tone: folds(11, 1),
-      dye: (t) => (t < 0.13 ? DYE.GOLD : DYE.RED),
+      paint: EMPERORSKIN.base,
       skin: sk([
         [0, 11, 7.5],
         [0.4, 10, 7],
@@ -235,11 +264,7 @@ giantKinds.emperor = {
         front: FRONT,
         tilt: 0.2,
         tone: folds(7, 4),
-        // a red skirt with clouds of gold
-        dye: (t, a, c) => {
-          const w = atan2(a, c);
-          return t < 0.05 || sin(t * 19 + s * 2) * cos(w * 4) > 0.72 ? DYE.GOLD : DYE.RED;
-        },
+        paint: EMPERORSKIN.knee,
         skin: sk([
           [0, 3.6, 3],
           [0.5, 4.2, 3.6],
@@ -255,10 +280,7 @@ giantKinds.emperor = {
       tilt: 0.2,
       dense: 1.3,
       tone: (t, s, c) => (c < 0 ? 0.75 : t < 0.1 ? 0 : 0.5),
-      dye: (t, a, c) => {
-        if (c < 0) return DYE.BLACK;
-        return t < 0.09 || t > 0.985 ? DYE.GOLD : dragon(t, atan2(a, c)) || DYE.BLACK;
-      },
+      paint: EMPERORSKIN.chest,
       skin: sk([
         [0, 8, 5.4],
         [0.12, 7.4, 5],
@@ -291,14 +313,7 @@ giantKinds.emperor = {
         [-1.75 * S, 6.1 * S, 4.35 * S],
         [1.75 * S, 6.1 * S, 4.35 * S],
       ],
-      dye: (t, s, c) => {
-        const a = abs(s);
-        if (c < 0.25 || t > 0.82) return DYE.BLACK;
-        if (hypot((a - 0.4) * 4.4, (t - 0.575) * 10) < 1.15) return DYE.BLACK; // dark sockets, so that the eyes burn
-        if (abs(t - 0.7 - a * 0.14) < 0.035 && a > 0.1) return DYE.BLACK;
-        if (abs(t - 0.4 + a * 0.2) < 0.035 && a > 0.04 && a < 0.62) return DYE.BLACK;
-        return a < 0.16 && t > 0.27 && t < 0.33 ? DYE.RED : DYE.SKIN;
-      },
+      paint: EMPERORSKIN.head,
       skin: sk([
         [0, 2.4, 2.4],
         [0.16, 3.1, 3.2, 0.2],
@@ -316,7 +331,7 @@ giantKinds.emperor = {
       head: -1,
       tilt: 0.15,
       tone: 1,
-      dye: DYE.BLACK,
+      paint: EMPERORSKIN.beard,
       skin: sk([
         [0, 1.9, 0.9],
         [0.4, 1.5, 0.8],
@@ -331,7 +346,7 @@ giantKinds.emperor = {
       part: 2,
       tilt: 0.1,
       tone: (t, s) => (t > 0.93 || t < 0.07 || abs(s) > 0.97 ? 0 : 1),
-      dye: (t, s) => (t > 0.93 || t < 0.07 || abs(s) > 0.94 ? DYE.GOLD : DYE.BLACK),
+      paint: EMPERORSKIN.crown,
       skin: sk([
         [0, 5.6, 0.5],
         [0.5, 5.8, 0.6],
@@ -347,7 +362,7 @@ giantKinds.emperor = {
         tilt: 0.1,
         dense: 3,
         tone: 0,
-        dye: (t) => [DYE.GOLD, DYE.JADE, DYE.PAPER, DYE.RED][(t * 6 + k) & 3], // beads
+        paint: EMPERORSKIN.bead,
         skin: sk([
           [0, 0.13, 0.13],
           [0.85, 0.15, 0.15],
@@ -363,7 +378,7 @@ giantKinds.emperor = {
         at: 0.86,
         front: 5,
         tone: (t) => (t < 0.3 ? (t % 0.1 < 0.05 ? 0 : 1) : 0.6), // plates on the shoulder
-        dye: (t) => (t < 0.32 && t % 0.1 < 0.035 ? DYE.GOLD : DYE.BLACK),
+        paint: EMPERORSKIN.arm,
         skin: sk([
           [0, 2, 2],
           [0.12, 3.5, 3.4],
@@ -379,8 +394,7 @@ giantKinds.emperor = {
         part: 0,
         front: 5,
         tone: folds(6, 2),
-        // a wide sleeve
-        dye: (t, a, c) => (t > 0.86 || (t > 0.68 && t < 0.72) || (t < 0.66 && sin(t * 16) * cos(atan2(a, c) * 3) > 0.8) ? DYE.GOLD : DYE.BLACK), // a wide hem
+        paint: EMPERORSKIN.fore,
         skin: sk([
           [0, 2.3, 2.3],
           [0.5, 2.9, 3.1],
@@ -395,7 +409,7 @@ giantKinds.emperor = {
         part: 4,
         tone: 0,
         dense: 1.25,
-        dye: DYE.SKIN,
+        paint: EMPERORSKIN.palm,
         skin: sk([
           [0, 1.3, 0.9],
           [0.4, 2.6, 1.1],
@@ -411,7 +425,7 @@ giantKinds.emperor = {
           part: k % 2 ? 4 : 5,
           tone: (t) => (t > 0.88 ? 1 : 0),
           dense: 1.25,
-          dye: (t) => (t > 0.72 ? DYE.GOLD : DYE.SKIN), // nails of gold
+          paint: EMPERORSKIN.finger,
           skin: sk([
             [0, 0.75, 0.7],
             [0.7, 0.68, 0.62],
@@ -708,15 +722,15 @@ on('giantrise', (g) => {
       snd.boom(5, t.x);
     }
 });
-// he sits in the black: lamps before the throne throw their light up at him
+// he sits in the black: a cold light falls on him from the hall. Whatever is warm there belongs to the hero
 on('lights', () => {
   for (const g of giants) {
     if (g.kind !== 'emperor') continue;
     const q = min(1, g.t / 4) * (g.gone ? 0 : 1) * (0.95 + 0.05 * sin(clk * 11)),
       S = g.S;
     for (const o of [-1, 1]) {
-      light(g.x + o * 13 * S, g.z + 15 * S, 27 * S, 9 * S, 2.3 * q, 1.75 * q, 1.15 * q, 0);
-      light(g.x + o * 7 * S, g.z + 17 * S, 26 * S, 24 * S, 1.9 * q, 1.6 * q, 1.2 * q, 0);
+      light(g.x + o * 13 * S, g.z + 15 * S, 27 * S, 9 * S, 1.35 * q, 1.65 * q, 2.1 * q, 0);
+      light(g.x + o * 7 * S, g.z + 17 * S, 26 * S, 24 * S, 1.3 * q, 1.6 * q, 2.05 * q, 0);
     }
   }
 });

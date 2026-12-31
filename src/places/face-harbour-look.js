@@ -39,6 +39,8 @@ const iceGround = `
    vec2 fl=p*.62+vec2(.05*sin(uT*.8+p.y),.05*cos(uT*.7+p.x)),fi=floor(fl);float fh=fract(sin(dot(fi,vec2(12.9,78.2)))*43758.5);vec2 fq=abs(fract(fl)-.5-(vec2(fh,fract(fh*37.))-.5)*.4);wa=mix(wa,mix(vec3(.88,.94,.95),vec3(.36,.48,.62),uNit),step(.50,fh)*step(fq.x+fq.y*1.3,.13+.17*fract(fh*7.)));
    wa=mix(wa,mix(vec3(.97,.985,.97),vec3(.55,.68,.80),uNit),smoothstep(.22,.12,w));
    ic=mix(ic,wa,on);f.ink=mix(f.ink+.9*smoothstep(-.14,-.02,w),0.,on);f.key=mix(f.key,.5,on);f.hold=mix(f.hold,0.,on);}
+  // far out it ends in broken plates, and behind them lies the open sea
+  float br=p.y+97.7-4.2*fract(id*7.3)-.9*(a.r+b.b-1.);if(br<.35){float on=smoothstep(.10,-.02,br);ic=mix(ic,mix(vec3(.97,.985,.97),vec3(.55,.68,.80),uNit),.8*smoothstep(.35,.1,br));ic=mix(ic,mix(vec3(.085,.215,.385),vec3(.045,.10,.215),uNit)*(.80-.22*step(.5,fract(p.y*.43+.35*sin(p.x*.6)))),on);f.ink=mix(f.ink,0.,on);f.key=mix(f.key,.5,on);f.hold=mix(f.hold,0.,on);}
   // the moon lies on it
   if(uNit>.02){vec3 r=normalize(vec3(p.x,0.,p.y)-uEye);r.y=-r.y;float mo=smoothstep(.975,.998,dot(r,normalize(vec3(.17,.80,-.52))));ic+=vec3(.20,.22,.20)*mo*uNit*(.4+.6*step(.5,n1+.1));}
   f.c=drained(ic,p);}`;

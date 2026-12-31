@@ -36,7 +36,7 @@ const voice = (() => {
     },
     // a captain steps forward, falls, or brings me down
     captain: {
-      given: ['Captain. Bring me that light.', 'Captain, you are not afraid. You go.', 'Captain? Will you stay with me?'],
+      given: ['Captain. Bring me that light.', 'You are never afraid, captain. You go.', 'Captain? Will you stay with me?'],
       stopped: ['Stand up. I order it.', 'Get up. Please get up.', 'He was my last friend.'],
       done: ['Well done, captain.', 'You did it! You really did it!', 'Is the light still breathing?'],
     },
@@ -44,7 +44,7 @@ const voice = (() => {
     great: {
       given: ['Stand on each other. Be tall.', 'Be bigger than the dark.', 'Is this big enough?'],
       stopped: ['Build me another.', 'You were so tall.', 'I can make no more.'],
-      done: ['So ends the light.', 'Now it is dark again.', 'I only wanted to look at it.'],
+      done: ['The last light is out.', 'Now it is dark again.', 'I only wanted to look at it.'],
     },
     // the one of its own that every place has (places.<id>.orders). A place that belongs to one part of the tale needs only one voice
     // pit: the great statue is wound up out of the earth. If that is stopped, its head falls on its chest
@@ -93,7 +93,7 @@ const voice = (() => {
       ['Old Drum', 'I never missed a beat.'],
     ],
     river: [
-      ['Black Carp', 'I was river mud. I go back.'],
+      ['Black Carp', 'I was river mud. Now I am again.'],
       ['Nine Oars', 'Row on without me.'],
       ['Grey Heron', 'I stood on one leg for him.'],
       ['Wet Boots', 'At last, dry feet.'],
@@ -101,7 +101,7 @@ const voice = (() => {
     town: [
       ['Painted Teeth', 'Did I look frightening?'],
       ['Loud Gong', 'Now it will be quiet for him.'],
-      ['Tall Door', 'I was to let nobody in.'],
+      ['Tall Door', 'I was told to let nobody in.'],
       ['Two Swords', 'He only ever gave me one.'],
     ],
     wall: [
@@ -111,7 +111,7 @@ const voice = (() => {
       ['Long Watch', 'Somebody must watch over him.'],
     ],
     harbour: [
-      ['Salt Dragon', 'Is the real sea so big?'],
+      ['Salt Dragon', 'Is the real sea bigger than this?'],
       ['Paper Sail', 'He folds the boats himself.'],
       ['Old Anchor', 'I held on as long as I could.'],
       ['Three Masts', 'Tell him we reached the shore.'],
@@ -127,7 +127,7 @@ const voice = (() => {
   const HAT = {
     off: 'My hat!',
     taken: 'He has my hat!',
-    back: 'This hat kept my red safe. It still does.',
+    back: 'My hat is back. Hard blows hurt less again.',
   };
   // 0 great, 1 the boy, 2 asking. The hall is always the last voice; everywhere else it depends on what one has found out
   const tone = () => (night.id === 'palace' ? 2 : save.get('tale.seen.after-town', false) ? 1 : 0);

@@ -11,7 +11,7 @@ const BRUSHES = {
   round: { name: 'Round brush', price: 0, text: 'Your master’s brush. The third strike knocks them all down.', does: 'Knocks them down', blows: BLOW },
   broom: {
     name: 'Broom',
-    price: 15000,
+    price: 80000,
     text: 'The third strike sweeps them together and draws half a ring.',
     does: 'Draws half a ring',
     blows: [
@@ -24,7 +24,7 @@ const BRUSHES = {
   },
   reed: {
     name: 'Long reed',
-    price: 30000,
+    price: 160000,
     text: 'Long and thin. The third strike pulls a whole row to you.',
     does: 'Pulls them to you',
     // lane: metres to each side of a straight stroke
@@ -38,7 +38,7 @@ const BRUSHES = {
   },
   torch: {
     name: 'Fire brush',
-    price: 60000,
+    price: 300000,
     text: 'Stand still: the third strike lights your line, and it explodes.',
     does: 'Your line explodes',
     blows: BLOW.map((b, k) => (k < 2 ? { ...b, r: 2.9 } : b)),

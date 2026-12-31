@@ -86,14 +86,18 @@ const paper = (() => {
     g.restore();
   }
   // lays a torn sheet under an element; it follows the element's size
-  const M = 12;
+  // o.keep: a name under which the painted sheet is kept for the next element that looks the same (cards are dealt twenty times in a night)
+  const M = 12,
+    kept = new Map(); // name -> { c, w, h }
   function under(e, o = {}) {
     if (!hasScreen) return e;
-    const c = document.createElement('canvas');
+    const was = o.keep && kept.get(o.keep),
+      old = was && !was.c.isConnected ? was : null,
+      c = old ? old.c : document.createElement('canvas');
     c.className = 'under';
     e.prepend(c);
-    let lw = 0,
-      lh = 0;
+    let lw = old ? old.w : 0,
+      lh = old ? old.h : 0;
     const paint = () => {
       const w = e.offsetWidth,
         h = e.offsetHeight,
@@ -104,11 +108,11 @@ const paper = (() => {
       c.width = (w + M * 2) * d;
       c.height = (h + M * 2) * d;
       c.style.cssText = `width:${w + M * 2}px;height:${h + M * 2}px;left:${-M}px;top:${-M}px`;
-      const g = c.getContext('2d');
-      g.scale(d, d);
-      g.translate(M, M);
+      const g = c.getContext('2d', { willReadFrequently: true }); // by the processor: the graphics chip has the battle to paint, and each sheet would wait 20 ms for it
+      g.setTransform(d, 0, 0, d, M * d, M * d);
       sheet(g, w, h, o);
       o.more?.(g, w, h);
+      if (o.keep) kept.set(o.keep, { c, w, h });
     };
     paint();
     again(c, () => ((lw = 0), paint()));
@@ -154,6 +158,24 @@ const paper = (() => {
   // ── words written with the brush. In a page: word('The Pit', 60, { col }) gives the HTML, wordsIn(root) paints them
   const word = (text, size, o = {}) =>
     `<canvas class="word" role="img" aria-label="${text.replace(/"/g, '&quot;')}" data-t="${text.replace(/"/g, '&quot;')}" data-s="${size}" data-o="${encodeURIComponent(JSON.stringify(o))}"></canvas>`;
+  // a sentence broken into as few lines as `wide` allows, all of them about as long
+  function fold(text, size, wide) {
+    const lay = (w) => {
+      const l = [];
+      for (const q of text.split(' ')) {
+        const more = l.length ? l.at(-1) + ' ' + q : q;
+        if (l.length && brush.width(more, size) <= w) l[l.length - 1] = more;
+        else l.push(q);
+      }
+      return l;
+    };
+    const least = lay(wide).length;
+    let w = wide;
+    while (w > size && lay(w * 0.94).length === least) w *= 0.94;
+    return lay(w);
+  }
+  // the heading of a page: on a narrow screen no wider than that
+  const title = (text, size, o, wide = innerWidth - 46) => word(text, phone.small ? Math.round(min(size, wide / brush.width(text, 1))) : size, o);
   function paintWord(c, text, size, o = {}) {
     const d = dpr(),
       pad = size * 0.2,
@@ -187,5 +209,5 @@ const paper = (() => {
       c.removeAttribute('data-t');
     }
   }
-  return { dpr, again, grain, tornEdge, sheet, under, seal, word, paintWord, wordsIn, trace };
+  return { dpr, again, grain, tornEdge, sheet, under, seal, word, title, fold, paintWord, wordsIn, trace };
 })();

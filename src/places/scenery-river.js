@@ -3,7 +3,7 @@
 //   uRiv (unit 9)  metres from the bank, current x, current z, height of the hills (for their reflections)
 //   uRip (unit 10) ripples: height now, height before, who stood there. A small wave machine, so that steps, blasts and bodies make real rings
 const RIP = 1024;
-const riverPic = { map: null, rip: null, splashes: new Float32Array(400 * 4), n: 0 };
+const riverPic = { map: null, rip: null, splashes: new Float32Array(400 * 4), n: 0, spans: new Float32Array(16) };
 on('splash', (s) => {
   if (riverPic.n >= 400) return;
   const o = riverPic.n++ * 4;
@@ -108,7 +108,7 @@ float sm(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix
 `;
 const riverGlsl =
   DRAIN +
-  `uniform sampler2D uRiv,uRip,uWay;uniform float uPale,uDeluge;uniform vec4 uRise; // where the wave is, how far the rivers stand over their banks before and behind it, warning
+  `uniform sampler2D uRiv,uRip,uWay;uniform float uPale,uDeluge;uniform vec4 uRise,uSpan[4]; // uSpan: the nearest bridges that stand: x, z, half their length along x and z; where the wave is, how far the rivers stand over their banks before and behind it, warning
 vec4 rv(vec2 p){return texture(uRiv,p/(2.*uHalf)+.5);}
 float rise(float z){return mix(uRise.z,uRise.y,smoothstep(uRise.x-7.,uRise.x,z));}
 float bk(vec2 p){return rv(p).x+(texture(uDet,p/9.).r-.5)*1.1+rise(p.y);}
@@ -123,26 +123,35 @@ vec3 silverC(vec2 q,float s,vec4 b){vec4 r=rv(q),k=texture(uWay,q/(2.*uHalf)+.5)
  float px=length(fwidth(q))*.71+1e-4,silk=mix(N1,sm(vec2((A-run)*.085,L*2.6+N1*.9))-.5,own),fine=mix(N2,sm(vec2((A-run*1.2)*.21+9.,L*6.5+N1*1.6))-.5,own);
  // it does not wet the bank: its edge is round like the edge of a drop
  float rim=smoothstep(1.3,.0,s),body=clamp(.40+silk*1.15+fine*.42-(g.y*2.2+g.x*1.2)*.9+rim*.25,0.,1.),glow=body*body*body;
- vec3 deep=mix(vec3(.120,.185,.235),vec3(.010,.034,.060),uNit),mid=mix(vec3(.40,.50,.53),vec3(.070,.165,.215),uNit),sky=mix(mix(uPap,vec3(.90,.95,.97),.6)+.03,vec3(.60,.76,.82),uNit);
- vec3 c=mix(deep,mid,body*body*.85);
+ vec3 deep=mix(vec3(.095,.275,.365),vec3(.010,.034,.060),uNit),mid=mix(vec3(.455,.655,.655),vec3(.070,.165,.215),uNit),sky=mix(mix(uPap,vec3(.90,.97,.95),.7)+.03,vec3(.60,.76,.82),uNit);float day=1.-uNit;
+ // by day it is painted in azurite, malachite where it is shallow
+ vec3 c=mix(deep,mid,mix(.24+.74*body,body*body*.85,uNit));c=mix(c,vec3(.50,.655,.505),smoothstep(3.2,.5,s+N2*1.6)*.62*day);
  // silver light runs along it
  float sheen=smoothstep(.52,.86,sm(vec2((A-run*1.6)*.050+4.,L*1.5+N1*.5+3.)))*own;c=mix(c,mix(mid,sky,.55),sheen*(.18+.5*body)*.62);
  float ln=0.,hot=0.;for(int i=0;i<2;i++){float n=i==0?mix(2.3,3.4,live):mix(3.7,5.6,live),y=L*n+(i==0?0.:.37)+.10*sin(A*.13+float(i)*2.)+N1*.22,id=floor(y),j=hs(vec2(id,float(i)*5.+3.)),
-  z2=(A-run*(.9+.5*j))/(i==0?17.:7.5)+j*43.,on=smoothstep(i==0?mix(.60,.44,live):mix(.70,.56,live),.95,sm(vec2(z2,id*3.7))),wd=on*(i==0?.046:.030),d=abs(y-id-.5-(j-.5)*.5)*4.8/n;
+  z2=(A-run*(.9+.5*j))/(i==0?17.:7.5)+j*43.,on=smoothstep((i==0?mix(.60,.44,live):mix(.70,.56,live))-.20*day,.95-.12*day,sm(vec2(z2,id*3.7))),wd=on*(i==0?.046:.030)*(1.+.7*day),d=abs(y-id-.5-(j-.5)*.5)*4.8/n;
   float l1=(1.-smoothstep(wd,wd+px*1.25,d))*smoothstep(.0,.16,on)*own;ln=max(ln,l1*(i==0?.62:.42));hot=max(hot,l1*smoothstep(.35,.9,on));}
+ // by the bank the water repeats its line, twice, in ink; it is broken and wanders
+ {float w1=s-1.25-N2*.8,w2=s-2.15-N1*1.5;float e1=(1.-smoothstep(.035,.035+px*1.3,abs(w1)))*smoothstep(-.06,.10,N1+N2*.6)+(1.-smoothstep(.026,.026+px*1.3,abs(w2)))*smoothstep(.0,.16,N2-N1*.5)*.7;c=mix(c,mix(vec3(.05,.19,.27),sky,uNit),e1*mix(.62,.30,uNit)*own);}
  ln*=smoothstep(.35,1.1,s);c=mix(c,mix(mix(mid,sky,.72),sky*1.06,sheen),ln*(.75+.5*sheen));
  // what stands on the far bank hangs in the mirror, pulled out by the swell
- float sway=(body-.5)*.9+N2*1.5+g.x*5.,hit=0.,hh=0.;for(int i=1;i<8;i++){float d=float(i)*.8;float a=rv(q+vec2(sway*(.15+d*.13),-d)).w;if(a>d*1.35&&hit<.5){hit=1.;hh=d*1.35;}}
+ float sway=(body-.5)*.9+N2*1.5+g.x*5.,hit=0.,hh=0.;for(int i=1;i<6&&hit<.5;i++){float d=float(i)*1.05;float a=rv(q+vec2(sway*(.15+d*.13),-d)).w;if(a>d*1.35){hit=1.;hh=d*1.35;}}
  c=mix(c,hillC(hh,N2)*mix(vec3(.66,.72,.74),vec3(.24,.34,.46),uNit),hit*(.70-.3*ln));
+ // and the bridges: the planks from below, the rail as a line, torn by the swell
+ for(int i=0;i<4;i++){vec4 B=uSpan[i];vec2 m=q+vec2(sway*.55,-1.7)-B.xy;float l=dot(B.zw,B.zw);if(dot(m,m)>l+7.||l==0.)continue;l=sqrt(l);vec2 e=B.zw/l;float x=dot(m,e),y=abs(dot(m,vec2(-e.y,e.x)))-2.4;if(y<.0&&abs(x)<l){float pl=step(.42,abs(fract(x*1.1)-.5));vec3 wd=mix(vec3(.36,.29,.20),vec3(.10,.09,.07),uNit)*(1.-.35*pl);wd=mix(wd,mix(vec3(.62,.50,.30),vec3(.30,.22,.10),uNit),step(-.24,y));c=mix(c,wd,.78*(1.-.35*ln)*smoothstep(-.02,-.10,y)*(.75+.5*body));}}
  float so=textureLod(uOcc,am(q+vec2(sway*.25,-.75)),1.).r;c=mix(c,deep*.45,smoothstep(.2,.65,so)*.75);
  // the bank throws its shade on it; right at the edge a thin bright rim, broken here and there
  c=mix(c,deep*.5,smoothstep(.55,.0,s)*.85);c=mix(c,sky,(1.-smoothstep(.022,.022+px*1.3,abs(s-.60-N2*.12)))*.55*smoothstep(-.02,.14,N1+N2*.5));
  // ripples: a bright crest and a dark hollow behind it
  // where the flood stirs it all up there is no crest to draw any more: it lies lighter, torn into streaks that run along
- float cr=smoothstep(.05,.13,h),tr=smoothstep(.045,.12,-h),big=max(smoothstep(-7.,-1.,uRise.x-q.y)*uDeluge,smoothstep(.2,.35,abs(h))),torn=smoothstep(.60,.80,sm(vec2((A-run*1.8)*.26+2.,L*13.+N1*2.)))*own;cr*=mix(1.,torn,big);tr*=1.-.6*big;c=mix(c,mix(mid,sky,.22),big*.4*(.5+body));
+ float cr=smoothstep(.05,.13,h),tr=smoothstep(.045,.12,-h),big=max(smoothstep(-7.,-1.,uRise.x-q.y)*uDeluge,smoothstep(.2,.35,abs(h))),torn=big>0.?smoothstep(.60,.80,sm(vec2((A-run*1.8)*.26+2.,L*13.+N1*2.)))*own:0.;cr*=mix(1.,torn,big);tr*=1.-.6*big;c=mix(c,mix(mid,sky,.22),big*.4*(.5+body));
  c=mix(c,mix(sky,vec3(1.05,.95,.68),uNit),cr*.7);c=mix(c,deep*.6,tr*.7);
+ // mist lies over it in long flat banks and goes slowly down the valley, thicker by morning
+ {float mi=smoothstep(.0,.13,textureLod(uDet,vec2((A-uT*.45)*.0075+.3,L*.16+N1*.05),2.).r-.50+N1*.12)*smoothstep(-.4,1.2,s)*own;c=mix(c,mix(vec3(.93,.92,.82),vec3(.16,.27,.33),uNit),mi*mix(.52,.34,uNit)*(1.-.6*ln));}
  // fire and lanterns: long, soft tongues of light towards the eye
  vec3 P=vec3(q.x+sway*.55,0.,q.y-1.4);c+=(fire(P,vec3(0,1,0),2.)*.7+fire(P-vec3(0,0,2.2),vec3(0,1,0),3.)*.6)*(.35+1.3*glow+.8*ln);return c;}
+// painted waves like the scales of a fish: the sea on which the stage stands
+float fishScale(vec2 p,float m){p*=vec2(.62,1.05);for(int k=-1;k<3;k++){float r=floor(p.y)-float(k)+1.;vec2 c=vec2(floor(p.x+mod(r,2.)*.5)+.5-mod(r,2.)*.5,r-.35);float d=length((p-c)*vec2(1.,.72));if(d<.56)return 1.-smoothstep(.022,.022+m,abs(mod(d+.02,.17)-.085));}return 0.;}
 `;
 const riverGround = `
  float s0=bk(p);
@@ -153,6 +162,8 @@ const riverGround = `
   // meadows and bare earth lie side by side; a trodden path keeps its distance from the river
   vec4 m2=texture(uDet,p/41.+.13);float mead=smoothstep(.42,.60,m2.r*.7+w.b*.3),blade=texture(uDet,vec2(p.x*.62+p.y*.12,p.y*.17)/1.3).b;
   f.c=mix(f.c,mix(vec3(.46,.62,.38),vec3(.040,.275,.215),uNit),mead*mix(.34,.60,uNit)*(1.-.85*uPale));f.ink+=smoothstep(.60,.72,blade)*mead*.20;f.c+=smoothstep(.66,.76,blade)*mead*uNit*vec3(.05,.16,.11);
+  // the moon on the grass: broad pools of it, and deep blue between them
+  if(uNit>.02){float mo=b.a*.5+m2.b*.35+w.r*.15+(a.r-.5)*.10,m1=smoothstep(.470,.492,mo);f.c*=mix(vec3(1.),mix(vec3(.70,.80,.96),vec3(1.40,1.34,1.20),m1)+vec3(.24)*smoothstep(.555,.572,mo),uNit);}
   float pa=abs(far-6.4-(w.r-.5)*3.4-(b.r-.5)*2.4),path=(1.-smoothstep(.55,1.05,pa+(a.r-.5)*.5))*step(far,12.);f.c=mix(f.c,mix(uPap*vec3(1.03,.97,.84)+.02,vec3(.170,.290,.315),uNit),path*.74);f.ink*=1.-.8*path;
   f.ink+=path*smoothstep(.62,.70,texture(uDet,p/1.9).b)*.30+(1.-smoothstep(.04,.16,abs(pa-.95+(a.b-.5)*.3)))*.16;
   // wet earth at the silver: darker, and it holds the light of the lanterns
@@ -165,6 +176,7 @@ const riverGround = `
   if(s<.0){float st=texture(uDet,vec2(q.x*.35+q.y*.2,.3)).b;f.c=mix(vec3(.42,.33,.20),vec3(.14,.40,.34),smoothstep(-.1,-.5,s))*mix(1.,.45,uNit);f.ink=.25+.6*smoothstep(.45,.6,st);f.key=.3;}
   else{f.c=silverC(q,s,b);f.key=.62;}
  }
+ float out2=p.y-uHalf-2.4;if(out2>0.){float g=fishScale(p*.34,.04);f.c=mix(mix(vec3(.13,.42,.50),vec3(.02,.10,.16),uNit),mix(vec3(.93,.80,.52),vec3(.60,.46,.24),uNit),g*.62);f.key=0.;f.ink=.5*smoothstep(.35,.0,out2);f.hold=0.;}
  f.c=drained(f.c,p);`;
 places.river.style = {
   use: 'mineral',
@@ -194,6 +206,14 @@ places.river.style = {
     C.uPale = silver.pale;
     C.uDrain = fading.now();
     C.uRise = riseNow();
+    riverPic.spans.fill(0);
+    const far = (b) => hypot(b.x - cam.x, b.z - cam.z); // the four that can be in the picture
+    [...silver.bridges]
+      .filter((b) => b.up)
+      .sort((a, b) => far(a) - far(b))
+      .slice(0, 4)
+      .forEach((b, k) => riverPic.spans.set([b.x, b.z, b.ux * b.l, b.uz * b.l], k * 4));
+    C['uSpan'] = riverPic.spans;
     C.uDeluge = deluge.t < deluge.wait ? 0 : min(1, deluge.up / DAM.up);
   },
 };
@@ -224,7 +244,8 @@ const R_WOOD = 1,
   R_CLOTH = 9,
   R_FALL = 10, // silver that falls: u across, v down
   R_REED = 11,
-  R_BIRD = 12;
+  R_BIRD = 12,
+  R_LOTUS = 13; // u: how far from the middle, v: 0 leaf, 1 flower
 const riverInk = (s, mat, seed, f) => {
   s.mat = mat;
   if (seed !== null) s.seed = seed;
@@ -453,6 +474,7 @@ function riverScene() {
       }
     }
   reeds(s);
+  lotus(s);
   // where the rivers come into the place they fall over a step of rock
   for (const n of [0, 1, 3, 4]) {
     const p = silver.streams[n].pts,
@@ -506,6 +528,7 @@ void main(){vec3 P=vP,N=normalize(vN);int m=int(vM.x+.5);float s=fract(vM.y),g,s
   c=mix(deep,mid,bd*.75+.25*lit*smoothstep(-.1,.8,N.y));c=mix(c,sky,max(ln,lip));ink=0.;key=.95+.2*step(.5,lip);}
  else if(m==11){c=mix(vec3(.16,.34,.24),vec3(.52,.56,.28),smoothstep(.2,1.,vS.y));if(s>.7&&vS.y>.8)c=vec3(.42,.24,.13);ink=.12+(1.-vS.y)*.4;key=.42;}
  else if(m==12){c=s<.5?uPap*1.12:s<.8?vec3(.10,.11,.13):vec3(.72,.42,.16);ink=(1.-lit)*.18*step(s,.5);key=1.75;}
+ else if(m==13){if(vS.y<.5){float an=abs(fract(s*7.+atan(N.x,N.z)*2.)-.5);c=mix(vec3(.10,.42,.36),vec3(.30,.60,.40),vS.x*.8+.3*a.b);c=mix(c,vec3(.86,.68,.32),step(.86,vS.x));ink=.45*smoothstep(.10,.03,an);key=.6+.3*s;}else{c=mix(vec3(.97,.90,.82),vec3(.90,.52,.52),smoothstep(.35,1.,vS.x));ink=(1.-lit)*.2;key=1.5+.3*s;}}
  else {c=mix(vec3(.93,.90,.80),uPap,.2);ink=(1.-lit)*.35+smoothstep(.44,.49,abs(fract(vS.y*1.6)-.5))*.35;key=1.3;}
  c=mix(c,c*mix(uLite,vec3(1),.35)*1.15,uNit*.8);c=inkOn(c,ink+(1.-sh)*.26);c+=fire(P,N,1.)*(.35+.4*b.r);
  float f=mist(P);if(max(abs(P.x),abs(P.z))>uHalf)f*=exp(-max(P.y-1.,0.)*.16);
@@ -520,27 +543,51 @@ places.river.mesh = () => {
     riverInk(j, R_JAR, 0.3).lathe([[0.28, -0.3], [0.5, 0], [0.62, 0.45], [0.5, 0.8], [0.28, 0.95], [0.34, 1.05], [0, 1.06]], 12); // prettier-ignore
     riverInk(j, R_CLOTH, 0.6).lathe([[0.36, 1.04], [0.2, 1.22], [0, 1.26]], 8); // prettier-ignore
     riverShow.jar = j.done(999);
-    const b = new Scenery();
-    const rib = (z) => 0.95 * sqrt(max(0, 1 - (z / 2.7) ** 2)) * (z > 0 ? 1 : 0.9);
-    for (let k = 0; k < 10; k++) {
-      const z0 = -2.7 + k * 0.54,
-        z1 = z0 + 0.54,
-        up = (z) => 0.32 + 0.32 * (z / 2.7) ** 2;
-      riverInk(b, R_WOOD, 0.2 + k * 0.03);
+    // a river boat, 6 m long: the water stands at 0, the boards one walks on lie well above it
+    const b = new Scenery(),
+      L = 3,
+      rib = (z) => 1.02 * sqrt(max(0, 1 - (z / L) ** 2)) + 0.05,
+      rim = (z) => 0.5 + 0.5 * (z / L) ** 4,
+      low = (z) => -0.22 + 0.42 * (z / L) ** 4,
+      board = (z) => max(0.24, low(z) + 0.05);
+    for (let k = 0; k < 12; k++) {
+      const z0 = -L + k * (L / 6),
+        z1 = z0 + L / 6;
       for (const g of [-1, 1]) {
-        const q = [[g * rib(z0) * 0.7, -0.2, z0], [g * rib(z1) * 0.7, -0.2, z1], [g * rib(z1), up(z1), z1], [g * rib(z0), up(z0), z0]]; // prettier-ignore
-        g < 0 ? b.quad(...q) : b.quad(q[1], q[0], q[3], q[2]);
+        const side = (y, w, from, to, seed) => {
+          riverInk(b, R_WOOD, seed);
+          const q = [[g * rib(z0) * w[0], from(z0), z0], [g * rib(z1) * w[0], from(z1), z1], [g * rib(z1) * w[1], to(z1), z1], [g * rib(z0) * w[1], to(z0), z0]]; // prettier-ignore
+          g * y < 0 ? b.quad(...q) : b.quad(q[1], q[0], q[3], q[2]);
+        };
+        const mid = (z) => (low(z) + rim(z)) / 2;
+        side(1, [0.62, 0.9], low, mid, 0.2 + k * 0.03); // two rows of planks outside
+        side(1, [0.9, 1], mid, rim, 0.55 + k * 0.03);
+        side(-1, [0.8, 0.94], board, rim, 0.35 + k * 0.02); // and the inside
+        riverInk(b, R_TRUNK, 0.3);
+        b.beam([g * rib(z0) * 0.98, rim(z0) + 0.02, z0], [g * rib(z1) * 0.98, rim(z1) + 0.02, z1], 0.055, 0.055, 5); // the rail
       }
-      b.quad([-rib(z0) * 0.9, 0.1, z0], [-rib(z1) * 0.9, 0.1, z1], [rib(z1) * 0.9, 0.1, z1], [rib(z0) * 0.9, 0.1, z0]);
+      riverInk(b, R_WOOD, 0.1 + ((k * 7) % 5) * 0.12);
+      b.quad([-rib(z0) * 0.86, board(z0), z0], [-rib(z1) * 0.86, board(z1), z1], [rib(z1) * 0.86, board(z1), z1], [rib(z0) * 0.86, board(z0), z0]);
     }
-    // a woven roof over the middle
-    riverInk(b, R_CLOTH, 0.8);
-    for (let k = 0; k < 6; k++) {
-      const P = (t, z) => [cos(PI * (1 - t)) * 0.92, 0.3 + sin(PI * t) * 0.85, z];
-      b.quad(P(k / 6, 0.9), P((k + 1) / 6, 0.9), P((k + 1) / 6, -1.1), P(k / 6, -1.1), 0, k * 0.4);
+    riverInk(b, R_WOOD, 0.8).box(0, 0.44, 1.75, 0.8, 0.035, 0.16); // a bench
+    // a woven roof over the middle, on its hoops
+    for (let k = 0; k < 8; k++) {
+      const P = (t, z) => [cos(PI * (1 - t)) * 0.98, 0.5 + sin(PI * t) * 0.95, z];
+      riverInk(b, R_CLOTH, 0.8);
+      b.quad(P(k / 8, 0.95), P((k + 1) / 8, 0.95), P((k + 1) / 8, -1.25), P(k / 8, -1.25), 0, k * 0.4);
+      riverInk(b, R_TRUNK, 0.5);
+      for (const z of [0.95, -0.15, -1.25]) b.beam(P(k / 8, z), P((k + 1) / 8, z), 0.045, 0.045, 5);
     }
-    riverInk(b, R_TRUNK, 0.4).beam([0, 0.2, -2.2], [0.9, 0.9, -3.6], 0.06);
-    riverInk(b, R_GOLD, 0.4, () => b.at(0, 1.25, 1.2, 0, () => b.lathe([[0.05, 0], [0.18, 0.12], [0.18, 0.34], [0.05, 0.46], [0, 0.5]], 8))); // prettier-ignore
+    // the oar at the stern, a bent pole at the bow with the lamp on a cord
+    riverInk(b, R_TRUNK, 0.4).beam([0.1, 0.62, -2.1], [0.75, 1.25, -1.35], 0.045).beam([0.1, 0.62, -2.1], [-0.5, 0.05, -3.3], 0.045); // prettier-ignore
+    riverInk(b, R_TRUNK, 0.6).beam([0, 0.6, 2.55], [0, 1.95, 2.5], 0.05).beam([0, 1.95, 2.5], [0, 2.05, 1.95], 0.035).beam([0, 2.05, 1.95], [0, 1.78, 1.95], 0.012); // prettier-ignore
+    riverInk(b, R_GOLD, 0.4, () => b.at(0, 1.3, 1.95, 0, () => b.lathe([[0.05, 0], [0.18, 0.12], [0.18, 0.34], [0.05, 0.46], [0, 0.5]], 8))); // prettier-ignore
+    // the rope to a post on the bank, which is always on this side
+    riverInk(b, R_TRUNK, 0.7).beam([2.15, -0.5, 1.5], [2.12, 0.85, 1.5], 0.1, 0.085, 7);
+    for (let k = 0; k < 5; k++) {
+      const R1 = (t) => [lerp(0.25, 2.1, t), lerp(0.82, 0.68, t) - 0.35 * sin(PI * t), lerp(2.72, 1.5, t)];
+      riverInk(b, R_CLOTH, 0.3).beam(R1(k / 5), R1((k + 1) / 5), 0.028, 0.028, 4);
+    }
     riverShow.boat = b.done(999);
   }
   if (!riverShow.wave) {
@@ -596,7 +643,7 @@ function drawRiver(p, vp) {
     }
   for (const d of drifting) {
     if (!ballSeen(vp, d.x, 0, d.z, 4)) continue;
-    p.use({ uAt: [d.x, d.z, sin(d.a), cos(d.a)], uAni: [0, 0, (d.y || 0) - 0.18 + 0.06 * sin(clk * 1.7 + d.sd * 9), 0] });
+    p.use({ uAt: [d.x, d.z, sin(d.a), cos(d.a)], uAni: [0, 0, d.kind === 'jar' ? (d.y || 0) - 0.18 + 0.06 * sin(clk * 1.7 + d.sd * 9) : 0.035 * sin(clk * 1.3 + d.sd * 9), 0] });
     (d.kind === 'jar' ? riverShow.jar : riverShow.boat).draw();
   }
 }
@@ -616,5 +663,5 @@ on('drawSolid', (C) => {
   gl.enable(gl.CULL_FACE);
 });
 on('lights', () => {
-  if (place.id === 'river') for (const d of drifting) if (d.kind === 'boat') light(d.x, d.z, 6, 1.6, 1.9, 0.9, 0.25, 0.3);
+  if (place.id === 'river') for (const d of drifting) if (d.kind === 'boat') light(d.x + sin(d.a) * 2, d.z + cos(d.a) * 2, 6, 1.6, 1.9, 0.9, 0.25, 0.3);
 });

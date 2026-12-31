@@ -20,10 +20,10 @@ const TOYBOX = [
 const TOYLINES = [
   '',
   'You broke my armour. I have more toys.',
-  'This one never stops. You will.',
-  'Nobody ever played this long with me.',
-  'Stay here. Everybody always goes.',
-  'Stay away. This is my last lamp.',
+  'This one never gets tired. You will.',
+  'Nobody ever played with me this long.',
+  'Stay here. Everybody always leaves me.',
+  'Please go away. This is my last lamp.',
 ];
 const HALFWAY = 3, // from this part on a fall is not the end
   BREATHERS = { 1: 0.25, 3: 0.35, 5: 0.25 }; // here a share of his health comes back to the hero

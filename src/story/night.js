@@ -53,11 +53,11 @@ function whisper(name, text, wait = 0.6, { quick = false, times = 1, sec = 5.2 }
     over = false;
   });
 }
-on('ringblast', (b) => state === 'play' && b.kills >= 90 && !b.soft && whisper('ring', 'That is the ring my master taught me.', 1.6));
+on('ringblast', (b) => state === 'play' && b.kills >= 90 && !b.soft && whisper('ring', 'My master taught me this ring.', 1.6));
 // a painted hill goes over (places/painted-hills.js). Whoever knows whose they are asks no more
 on(
   'hillfalls',
-  () => state === 'play' && !save.get('tale.seen.after-town', false) && whisper('hill', 'The hills are only boards. Who painted them?', 1.4),
+  () => state === 'play' && !save.get('tale.seen.after-town', false) && whisper('hill', 'These hills are only boards. Who painted them?', 1.4),
 );
 
 // ── my master's hat: it flies, a soldier has it (the first two times, long enough to read), it is mine again (once)
@@ -80,10 +80,10 @@ on('captain', (c) => {
 // ── the sleeve: he tears off a strip in every place and ties it to a broken spear. The first one is the thing to find in the first night
 const SLEEVE = {
   pit: [12.6, 14.5, 'A piece of my master’s sleeve. He came this way!'],
-  river: [-6, -13, 'Another piece of his sleeve. He leaves me a trail.'],
-  town: [-16, 14, 'This is his knot. He taught it to me.'],
-  wall: [-14, -30, 'Blue in the snow. He wants me to follow.'],
-  harbour: [-15, 30, 'The last piece of his sleeve. He must be near.'],
+  river: [-6, -13, 'Another piece of my master’s sleeve. It is a trail.'],
+  town: [-16, 14, 'My master tied this knot. So his hands were free.'],
+  wall: [-14, -30, 'Blue cloth in the snow. My master wants me to follow.'],
+  harbour: [-15, 30, 'The last piece of my master’s sleeve. He must be near.'],
 };
 const sleeve = { on: false, x: 0, z: 0, t: 0 };
 {

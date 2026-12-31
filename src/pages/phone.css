@@ -1,0 +1,1970 @@
+/* ═════ on a phone. Everything in style.css is drawn for a wide screen of 1080 lines; here stands what is different on a small one.
+   The same questions are asked in the code: `phone` in engine/helpers.js.
+     held upright    higher than wide        (orientation: portrait)
+     held sideways   less than 520 high      (max-height: 519.9px) and (orientation: landscape)
+   No letter is smaller than 13 px and nothing to be pressed lower than 44 px. What does not fit is moved by the finger (`rolls`, pages/pages.js). */
+:root {
+  /* the notch, the round corners and the bar at the lower edge */
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+}
+/* the bars of a phone's browser come and go: what counts is what can be seen */
+#c,
+#rollL,
+#rollR,
+#titleInk {
+  height: 100dvh;
+}
+
+@media (max-height: 519.9px), (orientation: portrait) {
+  :root,
+  body.bigtext {
+    --t: calc(max(0.58px, var(--u)) * var(--big));
+  }
+
+  /* ── the pages: head, a middle that rolls, the row of buttons at the lower edge */
+  #sheet::before {
+    top: var(--st);
+    height: 10px;
+  }
+  #sheet::after {
+    bottom: var(--sb);
+    height: 10px;
+  }
+  #leaf,
+  #leaf.map {
+    inset: calc(14px + var(--st)) calc(24px + var(--sr)) calc(12px + var(--sb)) calc(24px + var(--sl));
+  }
+  #leaf:is(.shop, .choice, .who, .badges, .book, .story, .gallery, .settings) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rolls,
+  .box {
+    overflow: hidden auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .rolls::-webkit-scrollbar,
+  .box::-webkit-scrollbar {
+    display: none;
+  }
+  .goes {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 46px), #0000 calc(100% - 4px));
+    mask-image: linear-gradient(#000 calc(100% - 46px), #0000 calc(100% - 4px));
+  }
+  .goeson {
+    display: none;
+    position: absolute;
+    z-index: 4;
+    left: -22px;
+    top: -38px;
+    width: 44px;
+    height: 40px;
+    pointer-events: auto;
+  }
+  .goeson.on {
+    display: block;
+  }
+  .goeson::after {
+    content: '';
+    position: absolute;
+    inset: 12px 9px 12px;
+    background: var(--red);
+    clip-path: polygon(0 14%, 9% 0, 50% 58%, 90% 4%, 100% 20%, 52% 100%);
+    animation: goeson 1.6s ease-in-out infinite;
+  }
+  .head,
+  .turn,
+  .benches,
+  .opts,
+  .whos,
+  .shelf,
+  .codex,
+  .wall,
+  .onebadge,
+  .story .shots {
+    position: relative;
+    inset: auto;
+    width: auto;
+    height: auto;
+    margin: 0;
+    transform: none;
+  }
+  .benches,
+  .opts,
+  .whos,
+  .shelf,
+  .codex,
+  .wall {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .head {
+    flex: none;
+    gap: 2px 18px;
+    padding: 0 4px;
+  }
+  .turn:has(> :nth-child(3)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .turn > :last-child:not(:only-child) {
+    justify-self: end;
+  }
+  .turn > :first-child:not(:only-child) {
+    justify-self: start;
+  }
+  .turn {
+    flex: none;
+    min-height: 44px;
+    padding: 0 4px;
+    gap: 10px;
+    line-height: 1.1;
+  }
+  .turn button {
+    min-height: 40px;
+  }
+  .turn button,
+  .turn > span {
+    min-width: 44px;
+  }
+  .turn .go::after {
+    bottom: 2px;
+  }
+  .acts .go:not(.big) {
+    padding-block: 10px;
+  }
+  .after .acts.more {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .after .acts.more .go {
+    padding-inline: 11px;
+  }
+  .acts .go:not(.big)::after {
+    bottom: 3px;
+  }
+  /* a finger needs no mark for where the keys are */
+  [data-hands='touch'] :is(.row, .badgeat, .hung, .shot, .tag, .take, .opt, .one, .try, .art1, .step)::after {
+    display: none;
+  }
+
+  /* ── the map */
+  .map .step {
+    display: none;
+  }
+  .tag {
+    width: auto;
+    padding: 5px 6px 9px;
+    line-height: 1.12;
+  }
+  .tag .pic {
+    width: max(26px, calc(36 * var(--u)));
+    height: max(26px, calc(36 * var(--u)));
+  }
+  .tag .pic canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .tag small {
+    font-size: calc(23 * var(--t));
+    white-space: nowrap;
+  }
+  .tag span span,
+  .tag > span:last-child {
+    white-space: nowrap;
+  }
+  .map .rec {
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .map .line {
+    min-height: 0;
+  }
+  .take {
+    gap: 8px;
+    padding: 5px 12px 7px 8px;
+    min-height: 46px;
+  }
+  .take b {
+    max-width: 150px;
+  }
+  .take small {
+    font-size: calc(24 * var(--t));
+  }
+  .begin {
+    margin-top: 4px;
+  }
+  .map .face {
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 3px 14px 5px 10px;
+    gap: 9px;
+  }
+  .map .face .box {
+    overflow: visible;
+    width: 19px;
+    height: 19px;
+  }
+
+  /* ── the workshop */
+  .head .why {
+    font-size: calc(27 * var(--t));
+  }
+  .jars {
+    height: auto;
+    padding-bottom: 9px;
+  }
+  .jars .plank {
+    height: 16px;
+  }
+  .jars small {
+    display: none;
+  }
+  .buy {
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 5px 16px 7px;
+  }
+  .bench .next {
+    min-width: 0;
+  }
+  .jars > span canvas {
+    max-width: 100%;
+    height: auto !important;
+  }
+  .bench .gets {
+    gap: 0.4em;
+    white-space: nowrap;
+    padding: 0 0 5px;
+    line-height: 1.2;
+  }
+  .bench .next p {
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+  .bench .next div {
+    gap: 14px;
+  }
+  .bench .small {
+    font-size: calc(26 * var(--t));
+  }
+  .rack {
+    align-items: end;
+  }
+  .rack .one {
+    min-height: 60px;
+    justify-content: flex-end;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .try {
+    min-height: 36px;
+    padding: 6px 10px 5px;
+    white-space: nowrap;
+  }
+
+  /* ── the page where one chooses: a picture, what it is, what it does, in rows */
+  .opts,
+  .opts.who,
+  .opts.harder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 4px 8px;
+  }
+  .opts h3 {
+    flex: none;
+    margin-top: 4px;
+    line-height: 1.2;
+  }
+  .opts > div {
+    flex: none;
+  }
+  .opt {
+    gap: 12px;
+    min-height: 62px;
+    padding: 7px 14px 8px 10px;
+  }
+  .opt i {
+    margin-top: 1px;
+    line-height: 1.22;
+  }
+  .opt .tick {
+    width: 24px;
+    height: 24px;
+    right: 6px;
+    top: 3px;
+  }
+
+  /* ── how to play, the badges, the weapon book */
+  .whos {
+    padding: 2px;
+    align-content: start;
+  }
+  .whos canvas {
+    flex: none;
+    height: 70px;
+  }
+  .whos small {
+    font-size: calc(24 * var(--t));
+  }
+  #leaf.badges h2 {
+    position: static;
+    order: -1;
+    flex: none;
+  }
+  .shelf {
+    display: block;
+  }
+  .shelfrow {
+    padding: 4px 0 8px;
+  }
+  .shelfrow > span {
+    grid-column: 1 / -1;
+    padding: 2px 0;
+    font-weight: bold;
+  }
+  .badgeat {
+    min-height: 50px;
+  }
+  .onebadge {
+    font-size: calc(27 * var(--t));
+    line-height: 1.25;
+  }
+  .codex .open {
+    position: relative;
+    min-height: 100%;
+  }
+  .codex .left,
+  .codex .right {
+    position: relative;
+    inset: auto;
+    width: auto;
+  }
+  .codex ol {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    gap: 9px;
+  }
+  .codex li {
+    gap: 11px;
+    line-height: 1.2;
+    font-size: calc(26 * var(--t));
+  }
+  .codex .note {
+    display: block;
+    padding: 5px 0;
+  }
+  .codex .note p {
+    margin: 0 0 5px;
+    line-height: 0;
+  }
+  .codex .note.shut span {
+    font-size: calc(26 * var(--t));
+  }
+
+  /* ── settings */
+  .set {
+    position: static;
+    transform: none;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .set > * {
+    flex: none;
+  }
+  .set .cols {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0;
+  }
+  .set .row {
+    min-height: 46px;
+    gap: 12px;
+  }
+  .set .row.pigs {
+    flex-wrap: wrap;
+    white-space: nowrap;
+  }
+  [data-hands='touch'] .set .row {
+    min-height: 46px;
+  }
+  .set .row.level {
+    touch-action: none;
+  }
+  .set .mark {
+    width: 24px;
+    height: 24px;
+  }
+  .set .foot {
+    justify-content: center;
+  }
+  .set .back {
+    align-self: center;
+    min-height: 44px;
+    padding: 0 20px;
+  }
+  .set .back::after {
+    bottom: 4px;
+  }
+  .pig {
+    width: 30px;
+    height: 30px;
+  }
+  .set.text {
+    justify-content: center;
+  }
+  .set.text p {
+    margin: 0.4em 0;
+  }
+  .set.again .acts {
+    flex-wrap: wrap;
+    gap: 6px 26px;
+    margin-top: 18px;
+  }
+  .set.again h2 {
+    margin-bottom: 8px;
+  }
+  textarea {
+    font-size: 13px;
+  }
+
+  /* ── the story, the paintings */
+  .story h2 {
+    flex: none;
+    margin: 0 4px;
+  }
+  #leaf.gallery h2 {
+    position: static;
+    flex: none;
+  }
+  .hung {
+    padding: 12px 8px 6px;
+  }
+  .gallery .large {
+    inset: 0;
+    padding: 12px 14px 6px;
+    border-width: 5px 0;
+  }
+  .gallery .large .row {
+    margin-top: 6px;
+    gap: 6px 22px;
+    min-height: 0;
+  }
+  .gallery .large .row .go {
+    min-height: 44px;
+  }
+  .gallery .large .row .go::after {
+    bottom: 4px;
+  }
+
+  /* ── art */
+  .arttop {
+    left: 0;
+    top: 0;
+    gap: 14px;
+    padding: 0 14px 5px 10px;
+  }
+  .arttop nav {
+    gap: 0 4px;
+  }
+  .tab {
+    min-height: 44px;
+    padding: 0 7px;
+    font-size: calc(27 * var(--t));
+  }
+  .tab::after {
+    bottom: 6px;
+  }
+  .cap small {
+    font-size: calc(26 * var(--t));
+  }
+  .cap i {
+    font-size: calc(23 * var(--t));
+  }
+  .cap .go {
+    min-width: 44px;
+    min-height: 44px;
+    text-align: center;
+  }
+  .artend {
+    font-size: calc(26 * var(--t));
+  }
+  .artend .go {
+    min-height: 40px;
+  }
+  .art1 b {
+    font-size: calc(25 * var(--t));
+  }
+
+  /* ── after a night, the pause */
+  .after .fell,
+  .after .way,
+  .after .pay,
+  .after .acts {
+    margin: 0;
+  }
+  .after .fell canvas {
+    width: 88px;
+    height: 54px;
+  }
+  .after .fell p {
+    line-height: 1.15;
+  }
+  .after .way canvas {
+    height: 26px;
+  }
+  .after .pay {
+    gap: 2px 12px;
+  }
+  .after .pay p {
+    margin: 0;
+  }
+  .after .pay .go {
+    padding: 11px 6px;
+  }
+  .after .pay .go::after {
+    bottom: 4px;
+  }
+  .after .inkside .go,
+  .after .news.slim p,
+  .after .news.slim .rest small {
+    display: none; /* the picture can be saved from the gallery */
+  }
+  .after .news.slim {
+    gap: 6px 14px;
+  }
+  .after .news.slim li,
+  .after .news li {
+    font-size: max(calc(15px * var(--big)), calc(25 * var(--t)));
+    line-height: 1.15;
+  }
+  .news.slim li .opened {
+    gap: 12px;
+  }
+  .news .tx b {
+    font-size: 1.4em;
+  }
+  .after .news.slim .rest {
+    gap: 12px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .note {
+    gap: 0;
+    padding: 14px 34px 16px;
+  }
+  [data-hands='touch'] .note .go,
+  .note .go {
+    min-height: 44px;
+    padding-block: 9px;
+  }
+  .note .go::after {
+    bottom: 5px;
+  }
+  /* there is no room beside them for what explains the signs of the night */
+  body:has(#scroll.slip.open) .telltop {
+    display: none;
+  }
+  /* both papers are moved together */
+  #scroll.slip #leaf.pause {
+    overflow: hidden auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .have {
+    padding: 14px 18px;
+    max-height: none;
+    overflow: visible;
+  }
+  .have > div + div {
+    margin-top: 10px;
+  }
+  .have p {
+    min-height: 48px;
+  }
+
+  /* ── the choice of an upgrade */
+  .card .kind i {
+    font-size: calc(24 * var(--t));
+  }
+  .card .pic {
+    min-height: 0;
+    margin-top: 3px;
+  }
+  .card .n {
+    min-height: 26px;
+  }
+
+  /* ── in a night: the signs keep away from the notch */
+  #count {
+    left: calc(10px + var(--sl));
+    top: calc(8px + var(--st));
+  }
+  #field {
+    right: calc(10px + var(--sr));
+    top: calc(8px + var(--st));
+  }
+  [data-hands='touch'] #field {
+    right: calc(54px + var(--sr));
+  }
+  #tense {
+    top: calc(6px + var(--st));
+  }
+  #stop {
+    right: calc(14px + var(--sr));
+    top: calc(12px + var(--st));
+  }
+  #tdash {
+    right: calc(20px + var(--sr));
+    bottom: calc(32px + var(--sb));
+  }
+  #foot {
+    left: calc(11px + var(--sl));
+    right: calc(13px + var(--sr));
+    bottom: calc(8px + var(--sb) * 0.6);
+  }
+  .earned {
+    right: calc(12px + var(--sr));
+    top: calc(76px * var(--big) + var(--st));
+  }
+  .telltop {
+    max-width: calc(100vw - 20px);
+    padding: 5px 16px 7px;
+  }
+  .telltop.low {
+    top: auto;
+    bottom: calc(100% + 12px);
+  }
+  #goon {
+    right: calc(10px + var(--sr));
+    bottom: calc(10px + var(--sb));
+  }
+  #goon.up {
+    bottom: auto;
+    top: calc(8px + var(--st));
+  }
+  /* a finger ends a short look only here: the slip itself is what is pressed */
+  #goon > div {
+    padding: 10px 16px 11px;
+  }
+
+  /* ── the master's yard */
+  .yard #stop {
+    display: none !important;
+  }
+  #yard .out {
+    right: calc(10px + var(--sr));
+    top: calc(8px + var(--st));
+    min-height: 44px;
+    padding: 5px 20px 7px;
+  }
+  #yard .slip {
+    /* at the top: below is the thumb that steers */
+    left: calc(10px + var(--sl));
+    top: calc(8px + var(--st));
+    bottom: auto;
+    padding: 8px 14px 6px;
+  }
+  #yard .tip {
+    pointer-events: none; /* the thumb steers here */
+  }
+  #yard .slip button {
+    min-height: 44px;
+    padding: 3px 0;
+    font-size: calc(26 * var(--t));
+  }
+  #yard .thing {
+    margin-bottom: 0;
+  }
+  #yard .tip {
+    box-sizing: border-box;
+    max-width: calc(100vw - 20px);
+  }
+}
+@keyframes goeson {
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+/* ═════ held sideways: wide and low */
+@media (max-height: 519.9px) and (orientation: landscape) {
+  #rollL {
+    left: -22px;
+  }
+  #rollR {
+    right: -22px;
+  }
+  .head,
+  #leaf:is(.badges, .gallery, .story, .settings) h2 {
+    height: 40px;
+  }
+  .head .why {
+    font-size: calc(25 * var(--t));
+    line-height: 1.15;
+  }
+
+  /* ── title */
+  #name {
+    left: calc(5.4vw + var(--sl));
+  }
+  #press {
+    left: calc(6vw + var(--sl));
+  }
+  #press .claim {
+    margin-bottom: 0.4em;
+  }
+
+  /* ── the map */
+  #leaf.map {
+    left: 0;
+    right: 0;
+  }
+  .map .tags,
+  .map .low {
+    left: calc(28px + var(--sl));
+  }
+  .map .tags.right,
+  .map .low {
+    right: calc(28px + var(--sr));
+  }
+  .map .tags.right {
+    left: auto;
+  }
+  .map .here {
+    top: 8px;
+  }
+  .map .here h2 {
+    gap: 10px;
+  }
+  .map .low {
+    height: 29%;
+    gap: 10px;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  }
+  .map .takes {
+    gap: 8px;
+  }
+  .map .mid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .map .rec {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 2px);
+    padding: 1px 12px 3px;
+    margin: auto;
+    width: fit-content;
+    background: var(--paper);
+    border-radius: 1em 0.7em 0.9em 0.8em;
+  }
+  .map .rec:empty {
+    display: none;
+  }
+
+  /* ── the workshop: three shelves side by side, the brushes below */
+  .benches {
+    grid-template: auto minmax(84px, auto) / repeat(3, 1fr);
+    align-content: space-between;
+    gap: 8px 18px;
+  }
+  .bench {
+    grid-template-columns: 1fr;
+    align-content: start;
+    align-items: start;
+    gap: 2px;
+  }
+  .bench .what b {
+    font-size: calc(34 * var(--t));
+  }
+  .bench .jars {
+    min-height: 54px;
+  }
+  .bench.brushes {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(340px, 1.25fr) 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* ── in rows of two, how to play in rows of four */
+  .opts > div,
+  .opts.harder > div {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: auto;
+    gap: 7px 12px;
+  }
+  .opts.who > div {
+    flex: 1 0 auto;
+    grid-template-columns: repeat(5, 1fr);
+    grid-auto-rows: auto;
+    gap: 8px;
+  }
+  .opts.who .opt {
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 12px 8px 10px;
+  }
+  .opts.who .opt i {
+    margin-top: 5px;
+  }
+  .whos,
+  .whos.n3,
+  .whos.n5 {
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    gap: 8px 10px;
+  }
+  .whos li {
+    padding: 4px 9px 9px;
+  }
+
+  /* ── the badges: all of them on the left, the chosen one on the right */
+  #leaf.badges {
+    display: grid;
+    grid-template: 40px 1fr 44px / 1fr 190px;
+    gap: 2px 16px;
+  }
+  #leaf.badges .shelf {
+    grid-row: 2 / 4;
+    height: 100%;
+  }
+  .shelfrow {
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  }
+  #leaf.badges .onebadge {
+    grid-area: 1 / 2 / 3 / 3;
+    overflow: hidden auto;
+    justify-content: safe center;
+    line-height: 1.2;
+  }
+  .onebadge h3 {
+    margin-top: 0.4em;
+    font-size: 1.35em;
+  }
+  .onebadge .sort,
+  .onebadge .far {
+    margin-top: 0;
+  }
+  .onebadge .how {
+    margin-top: 0.4em;
+    padding-top: 0.4em;
+  }
+  .onebadge .ink {
+    margin-top: 0.4em;
+  }
+  #leaf.badges .turn {
+    grid-area: 3 / 2;
+  }
+
+  .codex .open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 44px;
+    padding: 18px 30px 20px 26px;
+  }
+  .codex h2 {
+    margin-bottom: 6px;
+  }
+
+  /* ── settings, story */
+  .set .cols {
+    gap: 34px;
+    align-items: start;
+  }
+  .set.settings,
+  .set > h2 {
+    height: 40px;
+  }
+  #leaf.story {
+    display: grid;
+    grid-template: 40px 1fr 44px / 1.15fr 1fr;
+    gap: 2px 20px;
+  }
+  #leaf.story h2 {
+    grid-column: 1 / -1;
+  }
+  .story .tell {
+    justify-content: center;
+    gap: 6px;
+    min-height: 0;
+  }
+  .story .big {
+    height: auto;
+    width: 100%;
+    max-width: calc((100dvh - 175px) * 16 / 9);
+  }
+  .story .tell h3 {
+    height: 34px;
+  }
+  .story .shots {
+    align-content: start;
+    gap: 8px;
+    padding: 2px;
+  }
+  .story .shot {
+    width: calc((100% - 16px) / 3);
+  }
+  #leaf.story .turn {
+    grid-column: 1 / -1;
+  }
+  .learned .tell {
+    gap: 6px;
+    margin-top: 0;
+  }
+  .learned canvas.big {
+    height: calc(100dvh - 150px);
+  }
+  .learned .acts {
+    margin-top: 6px;
+  }
+  .wall {
+    grid-template-columns: repeat(auto-fill, minmax(166px, 1fr));
+  }
+
+  /* ── art */
+  .arttop nav {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .cap {
+    left: 0;
+    transform: none;
+    bottom: 0;
+    gap: 4px;
+    padding: 4px 4px 7px;
+  }
+  .cap > div {
+    width: min(250px, 100vw - 400px);
+  }
+  .artend {
+    right: 0;
+    bottom: 0;
+    gap: 6px;
+    padding: 2px 8px 6px;
+  }
+  .artend .go {
+    padding: 8px 10px;
+  }
+  @media (max-width: 760px) {
+    .arttop h2 {
+      display: none;
+    }
+  }
+  .artbody.box {
+    left: 0;
+    right: 0;
+    top: 50px;
+    bottom: 44px;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  }
+  .artbody.badges {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+  .artbody.story,
+  .artbody.mine {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+  #leaf.art:not(.live) .artend {
+    max-width: none;
+  }
+
+  /* above the row of cards: at the lower edge of a low picture the hero himself often stands */
+  #ask {
+    left: -14px;
+    bottom: 40px;
+  }
+
+  /* ── after a night */
+  .after .tell {
+    top: 0;
+    bottom: 0;
+    left: 48%;
+    right: 0;
+    transform: none;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-content: safe center;
+    align-items: center;
+    gap: 6px 20px;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+  .after .inkside {
+    left: 0;
+    width: 45%;
+    top: 8px;
+    bottom: 17%;
+  }
+  .after .news.slim {
+    left: 0;
+    width: 45%;
+    bottom: 2%;
+  }
+  .after .ringside.less {
+    display: none;
+  }
+  .after .news:not(.slim) {
+    height: 74%;
+  }
+  .after .tell > * {
+    grid-column: 1 / -1;
+  }
+  .after h2 {
+    padding-top: 6px;
+  }
+  .after h2:has(.lasted) {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .after h2 .lasted {
+    margin: 0;
+    font-weight: normal;
+  }
+  .after .pay p {
+    display: none; /* there is no room for it, and the workshop says it too */
+  }
+  .after .acts {
+    grid-column: 1;
+    margin: 0;
+  }
+  .after .acts.more {
+    grid-column: 2;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 12px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  /* ── the pause */
+  #scroll.slip #leaf.pause {
+    align-items: safe center;
+    gap: 10px;
+  }
+  .pause .note {
+    padding: 9px 26px 6px;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 26px;
+    justify-items: center;
+  }
+  .pause .note > :is(h2, .sofar, .first) {
+    grid-column: 1 / -1;
+  }
+  .have {
+    width: auto;
+    flex: 1 1 0;
+    max-width: 480px;
+  }
+  .pause .note {
+    position: sticky;
+    top: 0;
+    flex: none;
+  }
+
+  /* ── the choice: three beside each other, above the fuse */
+  #cards {
+    gap: 10px;
+  }
+  .card {
+    min-height: 0;
+    width: min(29.5vw, 250px);
+    padding: 8px 8px 12px;
+  }
+  .card .kind {
+    min-height: 40px;
+    padding-top: 5px;
+  }
+  .card .pic {
+    height: 70px;
+  }
+  .bigtext .card .pic {
+    height: 54px;
+  }
+  .easy .card {
+    width: min(40vw, 330px);
+    padding-bottom: 16px;
+  }
+  .easy .card .pic {
+    height: min(38vh, 150px);
+  }
+  .bigtext .easy .card .pic {
+    height: min(27vh, 110px);
+  }
+  .easy .card .n {
+    height: 40px;
+  }
+  .card .t {
+    padding: 0 8px;
+    line-height: 1.18;
+  }
+  .card .pair {
+    width: calc(100% - 10px);
+    margin-top: 5px;
+    padding: 3px 7px 4px;
+  }
+  #pickhelp {
+    margin: 0 0 8px;
+  }
+  #pickhelp i {
+    margin-top: 0;
+  }
+
+  /* ── in a night */
+  .telltop {
+    top: 47px;
+  }
+  .order {
+    top: calc(46px * var(--big));
+  }
+  #yard .slip {
+    width: min(300px, 38vw);
+  }
+  #yard .tip {
+    bottom: calc(10px + var(--sb));
+    left: auto;
+    right: calc(118px + var(--sr));
+    max-width: calc(62vw - 150px);
+    transform: none;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+
+/* ═════ held upright: narrow and high. One thing under the other */
+@media (max-height: 519.9px) and (orientation: landscape) {
+  /* the words of the tale stand above */
+  #goon.up {
+    top: auto;
+    bottom: calc(8px + var(--sb));
+  }
+}
+@media (orientation: portrait) {
+  .benches ~ .turn {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .benches ~ .turn > span {
+    display: none;
+  }
+  :root {
+    --u: clamp(0.5px, min(100vw / 780, 100vh / 1080), 1.4px);
+  }
+  #rollL {
+    left: -31px;
+  }
+  #rollR {
+    right: -31px;
+  }
+  #leaf {
+    left: 14px;
+    right: 14px;
+    top: calc(20px + var(--st));
+  }
+
+  /* ── title: the paper above, the battle below */
+  #name {
+    left: 0;
+    right: 0;
+    top: calc(var(--st) + 7.5dvh);
+    width: calc(var(--s) * 4.8);
+    margin: 0 auto;
+    transform: none;
+  }
+  #press {
+    left: 0;
+    right: 0;
+    top: calc(var(--st) + 7.5dvh + var(--s) * 2.52);
+    text-align: center;
+  }
+  #press .claim {
+    margin-bottom: 0.5em;
+    font-size: 1.3em;
+  }
+  #press small {
+    display: block;
+    margin-top: 0.75em;
+    font-size: calc(25 * var(--t));
+    color: var(--soft);
+  }
+
+  /* ── the map: the name, the painting, the way into the night, what comes along, all other pages */
+  #leaf.map {
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto minmax(auto, 1fr) auto;
+    gap: 7px 6px;
+    padding: 7px 12px 8px;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+  .map .cut {
+    position: relative;
+    grid-area: 2 / 1 / 3 / 13;
+    align-self: center;
+    margin: 0 -12px;
+  }
+  .map .strip {
+    touch-action: pan-y;
+  }
+  .map .sign {
+    padding: 0;
+    gap: 10px;
+  }
+  .map .here {
+    position: relative;
+    top: auto;
+    grid-area: 1 / 1 / 2 / 13;
+    justify-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 86px;
+    justify-content: center;
+    z-index: 3;
+  }
+  .map .here h2 {
+    gap: 10px;
+  }
+  .map .step {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    z-index: 2;
+    grid-area: 2 / 1 / 3 / 3;
+    width: 44px;
+    height: 60px;
+    margin-left: -6px;
+  }
+  .map .step.on {
+    grid-area: 2 / 11 / 3 / 13;
+    justify-self: end;
+    margin: 0 -6px 0 0;
+  }
+  .map .step[disabled] {
+    visibility: hidden;
+  }
+  .map .step svg {
+    width: 20px;
+    height: 34px;
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 2px var(--paper)) drop-shadow(0 0 2px var(--paper));
+  }
+  .map .low,
+  .map .takes,
+  .map .tags {
+    display: contents;
+  }
+  /* for a new player there are only five: three and two */
+  #leaf.map[data-takes='0'] .tag {
+    grid-column: span 4;
+  }
+  #leaf.map[data-takes='0'] .tags.right .tag:nth-last-child(-n + 2) {
+    grid-column: span 6;
+  }
+  .map .mid {
+    grid-area: 3 / 1 / 4 / 13;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .map .rec {
+    min-height: 0;
+  }
+  .begin {
+    padding: 8px 44px 10px;
+    margin-top: 6px;
+  }
+  .take {
+    order: 4;
+    grid-column: span 4;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 6px 9px;
+    text-align: center;
+  }
+  /* one or two: they share the row */
+  [data-takes='1'] .take {
+    grid-column: span 12;
+  }
+  [data-takes='2'] .take {
+    grid-column: span 6;
+  }
+  .take .pics:empty {
+    display: none;
+  }
+  .tag {
+    order: 5;
+    grid-column: span 3;
+    justify-content: center;
+    min-height: 62px;
+    border-top: 2px solid var(--ink);
+    padding: 5px 2px 6px;
+    clip-path: none;
+  }
+  .tags:not(.right) .tag:first-child {
+    grid-column: 1 / span 3;
+  }
+  .tag > span:last-child {
+    white-space: normal;
+  }
+  #scroll.dive .tag,
+  #scroll.dive .take,
+  #scroll.dive .mid,
+  #scroll.dive .step {
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .slipnews {
+    max-width: 80vw;
+  }
+
+  /* ── the workshop: each shelf on the left, what comes next and its price on the right */
+  .head {
+    flex-wrap: wrap;
+  }
+  .head .why {
+    flex: 1 1 100%;
+  }
+  .shop .head .why {
+    order: 3;
+  }
+  .shop .head .dust {
+    margin-left: auto;
+  }
+  .benches {
+    display: flex;
+    flex-direction: column;
+    padding: 0 4px 4px;
+  }
+  .bench + .bench {
+    border-top: 1px solid #1b16105c;
+  }
+  .bench {
+    flex: 1 0 auto;
+    align-content: center;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 14px;
+    padding: 6px 0;
+  }
+  .bench .what {
+    align-self: end;
+  }
+  .bench .what b {
+    font-size: calc(36 * var(--t));
+  }
+  .bench .next {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .bench .next div {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  .bench.brushes .what,
+  .bench.brushes .rack,
+  .bench.brushes .next {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .bench.brushes .next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 14px;
+    padding-top: 6px;
+  }
+
+  /* ── rows */
+  .opts > div,
+  .opts.who > div,
+  .opts.harder > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .opts.who .opt {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    text-align: left;
+  }
+  .opts.who .opt i {
+    margin-top: 2px;
+  }
+  .whos,
+  .whos.n3,
+  .whos.n5 {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .who .turn {
+    gap: 8px;
+    font-size: calc(26 * var(--t));
+    white-space: nowrap;
+  }
+  .whos li {
+    flex: none;
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    gap: 1px 12px;
+    min-height: 82px;
+    padding: 6px 12px 8px 6px;
+    text-align: left;
+  }
+  .whos canvas {
+    grid-row: 1 / 5;
+    align-self: center;
+  }
+  .whos li b {
+    grid-row: 2;
+  }
+  .whos li p {
+    grid-row: 3;
+  }
+  .whos li small {
+    grid-row: 4;
+  }
+  .whos .shut {
+    min-height: 44px;
+  }
+  .whos .shut canvas {
+    height: 20px;
+  }
+  .shelfrow {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .badgeat {
+    min-height: 60px;
+  }
+  .onebadge {
+    flex: none;
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    align-content: center;
+    gap: 0 14px;
+    min-height: 136px;
+    padding: 8px 6px 2px 12px;
+    border-top: 2px solid var(--ink);
+    text-align: left;
+  }
+  .onebadge .pair {
+    grid-row: 1 / 9;
+    align-self: center;
+  }
+  .onebadge > :not(.pair) {
+    grid-column: 2;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .onebadge h3 {
+    font-size: 1.35em;
+  }
+  .onebadge p:empty {
+    display: none;
+  }
+  .codex .open {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 20px 24px;
+  }
+  .codex .left {
+    flex: 1;
+  }
+  .codex .right {
+    flex: 1;
+    margin-top: 9px;
+  }
+  .codex .right:has(.plate) {
+    display: none;
+  }
+  .codex h2 {
+    margin-bottom: 10px;
+  }
+
+  /* ── settings, story, paintings */
+  .set .cols {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .set .cols > div {
+    flex: none;
+  }
+  .set h2 {
+    margin-bottom: 8px;
+  }
+  .set .row.pigs > :first-child {
+    flex: 1 0 100%;
+  }
+  .set .row.pigs {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+  .set .row.pigs div {
+    gap: 14px;
+  }
+  .set .back {
+    margin-top: 8px;
+  }
+  .story .big {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+  .story .tell {
+    flex: none;
+    gap: 6px;
+  }
+  .story .shots {
+    flex: 1 1 0;
+    min-height: 0;
+    align-content: start;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .story .shot {
+    width: calc((100% - 16px) / 3);
+  }
+  #leaf.learned {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+  }
+  .learned .tell {
+    gap: 22px;
+    margin: 0;
+    text-align: center;
+  }
+  .learned canvas.big {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+  .wall {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 12px;
+  }
+  .gallery .turn {
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+  .gallery .turn .mymark {
+    flex: 1 0 100%;
+    justify-content: center;
+    order: -1;
+  }
+  .gallery .large .row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .gallery .large .row span {
+    flex: 1 0 100%;
+  }
+
+  /* ── art */
+  .arttop {
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 4px 8px 6px;
+  }
+  .arttop h2 {
+    display: none;
+  }
+  .arttop nav {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 0;
+  }
+  .tab {
+    padding: 0 2px;
+    text-align: center;
+  }
+  .cap {
+    left: 8px;
+    right: 8px;
+    bottom: 60px;
+    transform: none;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 4px 10px;
+  }
+  .cap > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .artend,
+  #leaf.art:not(.live) .artend {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 18px 6px;
+  }
+  .artbody.box {
+    left: 4px;
+    right: 4px;
+    top: 106px;
+    bottom: 56px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px 8px;
+  }
+  .artbody.badges {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .artbody.story,
+  .artbody.mine {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 12px;
+  }
+
+  /* ── after a night: what happened, the painting, what it paid, once more */
+  #leaf.after {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-bottom: 10px;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+  .after .tell {
+    display: contents;
+  }
+  .after .tell > * {
+    flex: none;
+  }
+  .after h2 {
+    align-self: center;
+    padding-top: 7px; /* the brush reaches above its line */
+  }
+  .after .lasted {
+    align-self: center;
+    margin: 0;
+  }
+  .after .fell {
+    justify-content: center;
+    gap: 12px;
+  }
+  .after .inkside,
+  .after .ringside {
+    order: 1;
+    position: relative;
+    inset: auto !important;
+    flex: 1 1 0;
+    min-height: 190px;
+    width: 100%;
+    height: auto;
+    padding: 7px 0;
+  }
+  .after .inkside {
+    container-type: size;
+  }
+  /* as large as it fits, with its frame on all four sides */
+  .after .sheet {
+    height: auto;
+    width: min(100cqw - 16px, 100cqh * 1320 / 1540);
+    max-width: none;
+  }
+  .after .news,
+  .after .news.slim {
+    order: 2;
+    position: static;
+    flex: none;
+    width: 100%;
+    height: auto;
+  }
+  .after .news ul {
+    height: auto;
+  }
+  .after .pay {
+    order: 3;
+    justify-content: center;
+  }
+  .after .pay .go {
+    margin-left: 6px;
+  }
+  .after .pay p {
+    text-align: center;
+  }
+  .after .acts {
+    order: 4;
+    justify-content: center;
+  }
+  .after .acts.more {
+    order: 5;
+    justify-content: space-around;
+    gap: 6px;
+  }
+
+  /* ── the pause */
+  #scroll.slip #leaf.pause {
+    flex-direction: column;
+    justify-content: safe center;
+    gap: 12px;
+  }
+  .pause .note {
+    order: -1;
+    flex: none;
+    padding: 12px 54px 14px;
+  }
+  .have {
+    width: 100%;
+    flex: none;
+    padding: 14px 16px;
+  }
+  .have > div {
+    gap: 2px 14px;
+  }
+  .have p {
+    gap: 9px;
+    min-height: 52px;
+  }
+
+  /* ── the choice of an upgrade: three wide papers, one under the other */
+  #pick {
+    padding: calc(8px + var(--st)) 0 calc(8px + var(--sb));
+  }
+  #cards {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    display: grid;
+    grid-template: auto auto 1fr auto / 34% 1fr;
+    justify-items: center;
+    width: min(calc(100vw - 20px), 560px);
+    min-height: 0;
+    padding: 10px 11px 13px;
+  }
+  .card .kind {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+    height: 34px;
+    min-height: 0;
+    padding-top: 7px;
+  }
+  .card .pic {
+    grid-area: 2 / 1 / 4 / 2;
+    align-self: center;
+    height: clamp(74px, 12.5dvh, 150px);
+    margin: 8px 0 4px;
+  }
+  .card .n {
+    height: auto;
+    margin-top: 11px;
+    align-self: end;
+  }
+  .card .t {
+    min-height: 2.4em;
+    padding: 0 10px 0 6px;
+  }
+  .card .pair {
+    grid-column: 1 / -1;
+    width: calc(100% - 14px);
+    margin-top: 2px;
+    padding: 3px 10px 4px;
+  }
+  .card .pair b {
+    display: inline;
+  }
+  .card .pair span > b:first-child {
+    margin-right: 0.4em;
+  }
+  .card.none {
+    grid-template-rows: auto;
+    padding-bottom: 12px;
+  }
+  /* two cards: each with its picture across the whole width */
+  #cards.easy {
+    gap: 14px;
+  }
+  .easy .card {
+    display: flex;
+    width: min(calc(100vw - 28px), 460px);
+    padding: 11px 11px 23px;
+  }
+  .easy .card .pic {
+    height: clamp(120px, 21.5dvh, 240px);
+    margin: 0;
+    align-self: stretch;
+  }
+  .easy .card .n {
+    height: 50px;
+    margin: 0;
+    align-self: center;
+  }
+  .easy .card .t {
+    min-height: 0;
+  }
+  .card:hover,
+  .card.sel {
+    transform: none;
+  }
+  #pickhelp {
+    margin: 0 0 10px;
+  }
+  #pickhelp i {
+    margin-top: 0;
+  }
+
+  /* ── in a night: the way to the giant on top, the count under it; the fuse above what he carries, both left of the seal for the dash */
+  #count,
+  #field {
+    top: calc(42px + var(--st));
+  }
+  #field,
+  [data-hands='touch'] #field {
+    right: calc(8px + var(--sr));
+  }
+  .ordered #field b,
+  .danger #field b {
+    display: none; /* the paper of the order lies there */
+  }
+  #foot {
+    flex-flow: column;
+    align-items: stretch;
+    gap: 9px;
+    right: calc(118px + var(--sr));
+  }
+  #own {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  #own .kind3 {
+    gap: 3px;
+  }
+  #fuse {
+    order: -1;
+    flex: none;
+    margin: 0 8px 0 14px;
+  }
+  #shout {
+    top: calc(92px + var(--st));
+  }
+  #help:not(.athero) {
+    bottom: calc(136px + var(--sb));
+  }
+  #help.high:not(.athero),
+  [data-hands='touch'] #help:not(.athero) {
+    /* below is the thumb */
+    bottom: auto;
+    top: calc(130px + var(--st));
+  }
+  #help .left {
+    left: -74px;
+  }
+  .earned {
+    top: calc(114px * var(--big) + var(--st));
+  }
+  .ordered .earned {
+    top: calc(160px + var(--st));
+  }
+  .order {
+    top: calc(86px * var(--big) + var(--st));
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 20px);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .telltop {
+    top: calc(86px + var(--st));
+  }
+  .telltop.low {
+    left: 0;
+    bottom: calc(100% + 56px);
+    width: calc(100vw - 24px);
+    max-width: none;
+    box-sizing: border-box;
+    transform: none;
+  }
+  .meetwords {
+    max-width: calc(100vw - 20px);
+  }
+  #goon > div {
+    white-space: nowrap;
+  }
+  #yard {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    padding: calc(8px + var(--st)) 10px calc(10px + var(--sb));
+  }
+  #yard.hide {
+    display: none;
+  }
+  #yard .slip,
+  #yard .tip {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  /* the name of the thing stands below the list */
+  .yard #shout {
+    top: calc(168px * var(--big) + var(--st));
+  }
+  /* two and two, so that he is seen below them */
+  #yard .slip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+    width: min(420px, calc(100vw - 134px));
+  }
+  #yard .thing {
+    grid-column: 1 / -1;
+  }
+  #yard .tip {
+    order: 1;
+    align-self: flex-start;
+    max-width: calc(100vw - 134px);
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+}

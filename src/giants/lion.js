@@ -3,6 +3,39 @@
 // brings both paws down, it shakes soldiers out of its mane like hail, and later it roars so that everybody near it is thrown over. Then it
 // lies on its belly and pants: a ring round its front paws, and it stumbles, its mouth falls open, and in there burns the lamp (giants/fight.js).
 // Every phase costs it a third of its mane.
+// what is painted on it (giants/giant-ink.js): gold fur, a mane that burns from red to gold, and a great white mask
+const LIONSKIN = {
+  // gold and not red: a red body would be lost in the red streets of the town. Curls on the back, a red hem, a pale fringe
+  body(q) {
+    if (q.c < -0.45) return HUES.ivory;
+    if (q.c < -0.12) return HUES.red;
+    const [e, f] = scaly((q.a / TAU) * 7, q.t * 2, 0.7);
+    return dyed(dyed(HUES.pale, HUES.gold, f * 1.7), [0.5, 0.2, 0.05], max(e * 0.7, soft(0.62, 1, f) * 0.6));
+  },
+  head(q) {
+    const x = abs(q.x),
+      y = q.y;
+    if (q.c < 0.05) return HUES.red;
+    if (hypot(q.x, y - 5.75) < 0.72) return [0.8, 0.9, 0.95, 0.95]; // the mirror on its forehead
+    if (hypot(x - 1.75, y - 3.9) < 1.35) return HUES.soot; // dark sockets, so that the eyes burn
+    if (hypot(x - 1.85, y - 4.1) < 1.95 && y > 3.9) return HUES.pale; // brows like clouds
+    if (y > 4.7) return HUES.red;
+    if (y < 0.6) return HUES.ivory; // teeth,
+    if (y < 1.35) return HUES.red; // the lip
+    if (x < 1.15 && y > 1.7 && y < 3) return hypot(x - 0.6, y - 1.95) < 0.36 ? HUES.soot : HUES.pale; // and a broad golden nose
+    return hypot(x - 2.75, y - 2) < 0.75 ? [0.62, 0.16, 0.08, 0.6] : HUES.mask;
+  },
+  // a red mouth, white teeth, a beard of gold
+  jaw: (q) => (q.t > 0.84 ? HUES.gold : q.c > 0 && abs(q.s) < 0.75 && q.t < 0.68 ? (q.t < 0.25 ? HUES.soot : HUES.red) : HUES.ivory),
+  horn: (q) => dyed(HUES.gold, HUES.ivory, soft(0.5, 0.95, q.t)),
+  ear: (q) => (q.t > 0.72 || abs(q.s) > 0.8 || q.c < 0 ? HUES.ivory : HUES.red),
+  mane: (q) => dyed(dyed([0.42, 0.05, 0.03], HUES.gold, soft(0.12, 0.5, q.t)), HUES.pale, soft(0.6, 0.95, q.t)),
+  thigh: (q) => dyed(HUES.pale, HUES.gold, soft(1, -0.6, q.c)),
+  shin: (q) => (q.t > 0.3 && q.t < 0.62 ? HUES.red : HUES.gold),
+  paw: (q) => (q.t > 0.72 ? dyed(HUES.ivory, HUES.soot, lick(sin(q.a * 2), 0.25, 0.15)) : HUES.ivory),
+  tail: () => HUES.gold,
+  tuft: (q) => dyed([0.42, 0.05, 0.03], HUES.ivory, soft(0.05, 0.25, q.t)),
+};
 const LB = { BODY: 0, HEAD: 4, JAW: 5, HORN: 6, EAR: 7, MANE: 9, UP: 18, LOW: 22, PAW: 26, TAIL: 30 };
 const LMANE = 9,
   LL = { up: 3.4, low: 3.2 };
@@ -151,8 +184,7 @@ giantKinds.lion = {
         tilt: 0.35,
         head: -1,
         tone: 0.4,
-        // gold with narrow red bands: a red body would be lost in the red streets of the town
-        dye: (t, s, c) => (c < -0.3 ? DYE.PAPER : t < 0.2 ? DYE.RED : DYE.GOLD),
+        paint: LIONSKIN.body,
         skin: sk([
           [0, 1.75 + 0.15 * (k > 0), 1.4],
           [0.5, 2.0 + 0.1 * (k > 1), 1.6],
@@ -167,15 +199,7 @@ giantKinds.lion = {
       dense: 1.4,
       tilt: 0.3,
       tone: (t, s, c) => (c < 0.05 ? 0.6 : -1),
-      dye: (t, a, c) => {
-        if (c < 0.05) return DYE.RED;
-        const q = abs(a),
-          eye = hypot((q - 0.47) * 3.6, (t - 0.56) * 7);
-        if (eye < 1.5) return DYE.BLACK; // dark sockets, so that the eyes burn
-        if (t > 0.72 && q > 0.1 && t < 0.92) return DYE.GOLD; // brows like clouds
-        if (t > 0.27 && t < 0.46 && q < 0.3) return DYE.GOLD; // the nose
-        return (t > 0.04 && t < 0.13) || t > 0.72 ? DYE.RED : DYE.PAPER;
-      },
+      paint: LIONSKIN.head,
       eyes: [
         [-1.7 * S, 3.9 * S, 3.0 * S],
         [1.7 * S, 3.9 * S, 3.0 * S],
@@ -196,7 +220,7 @@ giantKinds.lion = {
       part: 5,
       tilt: 0.3,
       tone: 0.4,
-      dye: (t, a, c) => (t > 0.72 ? DYE.GOLD : c > 0 && abs(a) < 0.8 ? (t < 0.3 ? DYE.BLACK : DYE.RED) : DYE.PAPER), // a red mouth, pale lips, a beard of gold
+      paint: LIONSKIN.jaw,
       skin: sk([
         [0, 2.5, 0.5],
         [0.5, 2.7, 0.6],
@@ -210,7 +234,7 @@ giantKinds.lion = {
       part: 5,
       tilt: 0.3,
       tone: 0,
-      dye: DYE.GOLD,
+      paint: LIONSKIN.horn,
       dense: 1.4,
       skin: sk([
         [0, 0.8, 0.8],
@@ -225,7 +249,7 @@ giantKinds.lion = {
         part: 5,
         tilt: 0.3,
         tone: 0.3,
-        dye: (t, a) => (t > 0.75 || abs(a) > 0.85 ? DYE.PAPER : DYE.RED),
+        paint: LIONSKIN.ear,
         dense: 1.3,
         skin: sk([
           [0, 0.55, 0.35],
@@ -242,7 +266,7 @@ giantKinds.lion = {
         part: 2 + (k % 2),
         tilt: 0.3,
         tone: 0.2,
-        dye: (t) => (t < 0.3 ? DYE.RED : DYE.GOLD),
+        paint: LIONSKIN.mane,
         skin: sk([
           [0, 1.15, 0.9],
           [0.35, 1.0, 0.8],
@@ -258,7 +282,7 @@ giantKinds.lion = {
         part,
         head: -1,
         tone: 0.4,
-        dye: DYE.GOLD,
+        paint: LIONSKIN.thigh,
         skin: sk([
           [0, 1.2, 1.2],
           [0.6, 1.0, 1.0],
@@ -271,7 +295,7 @@ giantKinds.lion = {
         part,
         head: -1,
         tone: 0.3,
-        dye: (t) => (t % 0.34 < 0.17 ? DYE.GOLD : DYE.RED),
+        paint: LIONSKIN.shin,
         skin: sk([
           [0, 0.95, 0.95],
           [0.5, 1.15, 1.15],
@@ -284,7 +308,7 @@ giantKinds.lion = {
         part,
         tilt: 0.8,
         tone: 0,
-        dye: DYE.PAPER,
+        paint: LIONSKIN.paw,
         skin: sk([
           [0, 0.7, 0.5],
           [0.6, 1.25, 0.75],
@@ -300,7 +324,7 @@ giantKinds.lion = {
         part: k ? 3 : 0,
         tilt: k ? 0.7 : 0.3,
         tone: 0.3,
-        dye: k ? DYE.PAPER : DYE.GOLD,
+        paint: k ? LIONSKIN.tuft : LIONSKIN.tail,
         skin: sk(
           k
             ? [

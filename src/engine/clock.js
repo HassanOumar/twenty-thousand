@@ -23,7 +23,8 @@ function picture(dt, al) {
 // Before the first picture of a place: which programs does it need? Until they are there one sees what was there before, and when that takes longer, a
 // sheet of paper on which a ring of ink turns (#opening in body.html; at the very first start it is painted before this script begins). What can appear only later
 // is ordered then and tried out when all of it is there, one thing in each picture. So no picture waits for a program.
-const opening = { place: null, needs: [], from: 0, at: 0, pictures: 0, tried: false, steps: 80, sheet: true };
+// `hold`: a page has laid the sheet itself and takes it away itself (pages/art.js)
+const opening = { place: null, needs: [], from: 0, at: 0, pictures: 0, tried: false, steps: 80, sheet: true, hold: false, came: 0 }; // came: when the last program was there
 function openingSheet(v) {
   if (opening.sheet === v) return;
   opening.sheet = v;
@@ -50,9 +51,36 @@ function risen() {
     if (t - opening.from > 250) openingSheet(true);
     return false;
   }
+  // At the title the sheet stays until the other programs are there as well, when that is soon: at every visit but the first the browser has kept them. While it
+  // finishes them, it stands still for up to 0.4 s. When none has come for a moment, it has to build them, and that takes many seconds: then nobody waits for it
+  opening.came ||= t;
+  if (title && !dawn.k && hasScreen && load.warmed !== place.id && t - opening.came < 300 && t - opening.from < 3000) {
+    if (t - opening.from > 250) openingSheet(true);
+    while (building.length && performance.now() - t < 12) {
+      const k = building.findIndex((b) => b.done());
+      if (k < 0) break;
+      building.splice(k, 1)[0].ready();
+      opening.came = performance.now();
+    }
+    const under = building.filter((b) => b.ordered()).length;
+    for (const b of building.filter((b) => !b.ordered()).slice(0, max(0, 4 - under))) b.order();
+    if (!building.length) prepare();
+    return false;
+  }
   opening.at = t;
-  openingSheet(false);
+  if (!opening.hold) openingSheet(false);
   return true;
+}
+// At a first visit the programs take many seconds more. Until the browser keeps up, the battle of the title is a painting that stands still; then it comes to life
+const dawn = { k: 0, even: 0, t: 0 }; // k: how fast it runs, 0 to 1; even: seconds without a late picture
+function awake(raw) {
+  if (dawn.k >= 1) return 1;
+  if (state !== 'title') return (dawn.k = 1);
+  const sec = min(raw, 100) / 1000;
+  dawn.t += sec;
+  dawn.even = raw > 24 ? 0 : dawn.even + sec;
+  if (dawn.k || dawn.even > (building.length ? 0.8 : 0.15) || dawn.t > 5) dawn.k = min(1, dawn.k + sec / 0.7);
+  return dawn.k;
 }
 function prepare() {
   const all = settle();
@@ -78,10 +106,15 @@ function frame(now) {
     if (fr++ % 6 === 0) snd.tickMusic();
     return;
   }
-  if (!risen()) return;
+  if (!risen()) {
+    // the battle of the title is already on its way when the sheet lifts
+    if (state === 'title') for (let k = 0; k < 2 && opening.steps > 0; k++, opening.steps--) safely(step, 1 / 60);
+    return;
+  }
   prepare();
+  const alive = awake(raw);
   if (state !== 'pause') {
-    const ts = pending ? 0 : slow;
+    const ts = pending ? 0 : slow * alive;
     acc += dt * ts;
     let n = 0;
     while (acc >= 1 / 60 && n < 4) {
@@ -90,13 +123,12 @@ function frame(now) {
       safely(step, 1 / 60);
       if (pending) break;
     }
-    if (state === 'title' && opening.steps-- > 0) safely(step, 1 / 60); // the battle of the title is already on its way
     if (n === 4 || pending) acc = min(acc, 1 / 60);
     if (hurtFx > 0.02) snd.hurt();
     const t1 = performance.now();
     stat.sim += ((n ? (t1 - t0) / n : stat.sim) - stat.sim) * 0.06;
     if (stop <= 0) heldAt = clamp(acc * 60, 0, 1);
-    picture(dt, heldAt);
+    picture(dt * alive, heldAt);
     stat.cpu += (performance.now() - t0 - stat.cpu) * 0.06;
   } else picture(0, 1);
   safely(follow);
@@ -105,7 +137,7 @@ function frame(now) {
     snd.tickMusic();
   }
   if (raw < 120) stat.ms += (raw - stat.ms) * 0.05;
-  if (!document.hidden && !building.length) load.tune(raw, now); // while programs are being built, late pictures say nothing about the chip
+  if (!document.hidden) load.tune(raw, now, !!building.length);
 }
 prog.later = false; // look/strokes.js
 state = 'title';
@@ -116,13 +148,13 @@ reset(true);
 if (place.id === 'pit') Object.assign(hero, { x: 4, z: 2 });
 if (hasScreen) {
   // the sooner the programs are ordered, the sooner they are there
-  cam.x = hero.x - 15;
-  cam.z = hero.z;
+  cam.x = hero.x + beside()[0];
+  cam.z = hero.z + beside()[1];
   safely(risen);
 }
 for (let k = hasScreen ? 80 : 0; k < 100; k++) step(1 / 60);
-cam.x = hero.x - 15;
-cam.z = hero.z;
+cam.x = hero.x + beside()[0];
+cam.z = hero.z + beside()[1];
 openTitle();
 if (hasScreen) chores.push(() => snd.early());
 requestAnimationFrame(frame);

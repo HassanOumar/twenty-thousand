@@ -78,13 +78,12 @@ export function fight(load, plain) {
         dash();
         out.ploughed = 0;
         for (let k = 0; k < 12; k++) { window.passes(1); let l = 0; near(h.x, h.z, 9, (i) => { if (low[i] > 0.3 || py[i] > 0.1) l++; }); out.ploughed = max(out.ploughed, l); }
-        // the open space (soldiers/one-body.js): all but the brave keep away from a hero in full fire, and come back when he has been hit
+        // whoever hunts him never keeps away, however well he plays
         begin(); h.hp = h.max = 1e9; window.passes(30);
         for (let k = 0; k < 140; k++) add(h.x + sin(k * 2.4) * (4 + k * 0.03), h.z + cos(k * 2.4) * (4 + k * 0.03), 0, true);
-        const shy = () => { let n = 0; near(h.x, h.z, 1.9, (i) => (n += st[i] === 1 && !mood[i] && !(low[i] > 0) && sd[i] > 0.13)); return n; },
-          fire = (n) => { for (let k = 0; k < n; k++) { h.hp = h.max; dread.hp = h.hp; h.ember = 3; row.n = 5; h.inv = 1; window.passes(1); } };
-        fire(260); out.shy = shy(); out.open = dread.r;
-        dread.shut = 9; fire(150); out.bold = shy();
+        for (let k = 0; k < 200; k++) { h.hp = h.max; h.ember = 3; row.n = 5; h.inv = 1; window.passes(1); }
+        out.round = 0;
+        near(h.x, h.z, 2.4, (i) => (out.round += st[i] === 1 && !mood[i]));
         return JSON.stringify(out);
       })()`),
     );
@@ -106,13 +105,12 @@ export function fight(load, plain) {
       r.lay && 'after the bounce he lies on the ground',
       !(r.price > 0) && 'the bounce costs nothing',
       r.ploughed < 20 && 'a dash does not throw loose soldiers aside',
-      (r.open < 2 || r.shy > 3) && 'no open space round a hero in full fire',
-      r.bold < 4 && 'they do not come back when he has been hit',
+      r.round < 8 && 'they keep away from a hero in full fire',
       !(r.shards > 0) && 'the broken leave no shards',
     ].filter(Boolean);
     wrong += bad.length;
     console.log(
-      `${bad.length ? 'BAD ' + bad.join(', ') + ' |' : 'ok  '} fight, ${slow ? 'plain' : 'fast'} loops: thrown ${r.far.toFixed(1)} m and ${r.high.toFixed(1)} high for ${r.lost.toFixed(0)}, ${r.fell} fell and were up after ${(r.up / 60).toFixed(1)} s, ring round ${r.inside}: ${r.cracked} cracked, ${r.broken} broke, ${r.lying} outside fell, bounced ${r.back.toFixed(1)} m back for ${r.price.toFixed(1)}, ${r.ploughed} ploughed aside, open space ${r.open.toFixed(1)} m with ${r.shy} in it, then ${r.bold}`,
+      `${bad.length ? 'BAD ' + bad.join(', ') + ' |' : 'ok  '} fight, ${slow ? 'plain' : 'fast'} loops: thrown ${r.far.toFixed(1)} m and ${r.high.toFixed(1)} high for ${r.lost.toFixed(0)}, ${r.fell} fell and were up after ${(r.up / 60).toFixed(1)} s, ring round ${r.inside}: ${r.cracked} cracked, ${r.broken} broke, ${r.lying} outside fell, bounced ${r.back.toFixed(1)} m back for ${r.price.toFixed(1)}, ${r.ploughed} ploughed aside, ${r.round} close round him`,
     );
   }
   return wrong;

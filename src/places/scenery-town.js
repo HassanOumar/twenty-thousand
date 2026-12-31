@@ -12,7 +12,9 @@ const T_EAVE = 1,
   T_STRING = 9,
   T_LANTERN = 10,
   T_PLOT = 11,
-  T_PANEL = 12;
+  T_PANEL = 12,
+  T_CAT = 13,
+  T_KITE = 14;
 const CREAM = 0,
   RED = 1,
   ROSE = 2,
@@ -35,6 +37,8 @@ float cutOf(int k,vec2 p,vec2 s,float sd,bool holes){float d;
  if(k==7){float a=atan(p.y,p.x)+sd*6.,r=length(p),n=7.+floor(sd*4.);d=r-s.x*(.74+.16*abs(cos(a*n*.5))+.10*cos(a*3.+sd*20.));if(holes){float pa=abs(fract(a*n/6.2832)-.5)*6.2832/n*r;d=max(d,.06*s.x*smoothstep(.2,.6,r/s.x)-pa-step(s.x*.7,r));}return d;}
  if(k==10){vec2 q=vec2(p.x,p.y-.08);d=max(length(q*vec2(1.,1.22))-.40,abs(q.y)-.30);d=min(d,max(abs(q.x)-.17,abs(q.y)-.37));d=min(d,max(abs(p.x)-.035-.05*step(p.y,-.42)*abs(sin(p.x*60.)),abs(p.y+.36)-.26));return d;}
  if(k==12){d=max(abs(p.x)-s.x,abs(p.y)-s.y);if(holes){vec2 f=vec2((fract(p.x*.55)-.5)/.55,p.y);d=max(d,max(.045-abs(abs(p.y)-s.y+.14),max(-flower(f,.36,4.),.11-length(f))));}return d;}
+ if(k==13){vec2 q=p/s.x;d=min(length((q-vec2(0.,-.46))*vec2(1.,.74))-.40,length(q-vec2(-.05,.27))-.29);vec2 e=vec2(abs(q.x+.05)-.18,q.y-.44);d=min(d,max(abs(e.x)*1.8+e.y-.24,-e.y-.1));d=min(d,max(abs(length(q-vec2(.52,-.52))-.27)-.06,min(.46-q.x,-q.y-.62)));return max(d,-q.y-.92)*s.x;}
+ if(k==14){vec2 q=p/s.x;float a=atan(q.x,q.y),r=length(q);d=r-(.12+.84*pow(abs(sin(2.*a)),.7)*(q.y>0.?1.:.72)-.05*abs(cos(a*14.)));d=min(d,max(abs(q.x)-.06,abs(q.y)-.55));if(holes)d=max(d,.11-length(vec2(abs(q.x)-.44,q.y-.42)));return d*s.x;}
  return max(abs(p.x)-s.x,abs(p.y)-s.y);}
 `;
 const townVert =
@@ -45,7 +49,7 @@ void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vI=iI;vS=iS;vA=stA(i
  vec3 P=iO+iU*c.x+iV*c.y;vN=normalize(cross(iU,iV));int k=int(iI.x+.5);float g=vA.z;bool off=false;
  if(k==9||k==10){vec4 b=stA(iS.w);g=min(g,b.z);vec2 q=vec2(vA.x>1.5?1.:vA.x>.5?clamp((vA.y-2.)/2.4,0.,1.):0.,b.x>1.5?1.:b.x>.5?clamp((b.y-2.)/2.4,0.,1.):0.);vCut=q;off=q.x+q.y>=1.||(k==10&&(iS.z<q.x||1.-iS.z<q.y));if(k==10)P.x+=(1.-c.y)*.09*sin(uT*1.3+iI.w*40.);}
  else if(k!=11){off=vA.x>1.5;P.xz=mix(iS.zw,P.xz,mix(.55,1.,min(g,1.)));}
- if(k!=11)P.y*=max(g,.02);
+ if(k!=11)P.y*=max(g,.02);if(k==14)P+=vec3(1.1*sin(uT*.6+iI.w*30.),.5*sin(uT*.9+iI.w*50.),.4*cos(uT*.6+iI.w*30.))*c.y*.5+vec3(.9*sin(uT*.5+iI.w*30.),0.,0.);
  vP=P;gl_Position=off?vec4(3,3,3,1):uVP*vec4(P,1);}`;
 const townIn = `in vec3 vP,vN;in vec2 vQ;flat in vec2 vZ;flat in vec4 vI,vA,vB,vS;flat in vec2 vCut;`;
 // how far the fire still is from this point; below 0 it is burnt
@@ -59,7 +63,7 @@ const townFrag =
   townIn +
   townBurn +
   `out vec4 o;uniform float uPale,uBright;const float uFar=${places.town.half.toFixed(1)};const vec3 COL[6]=vec3[6](vec3(1.02,1.02,1.02),vec3(.49,.078,.09),vec3(.93,.70,.68),vec3(.32,.045,.078),vec3(.87,.70,.44),vec3(.99,.88,.79));
-void main(){int k=int(vI.x+.5);if(k!=11&&k!=9&&cutOf(k,vQ,vZ,vI.w,k<8||k==12)>0.)discard; // first what is cut away: it costs least
+void main(){int k=int(vI.x+.5);if(k!=11&&k!=9&&cutOf(k,vQ,vZ,vI.w,k<8||k>=12)>0.)discard; // first what is cut away: it costs least
  vec3 P=vP,N=normalize(vN);if(dot(N,uEye-P)<0.)N=-N;vec4 a=texture(uDet,P.xz/5.+P.y*.13),b=texture(uDet,P.xz/23.);float key=1.3,glow=0.,d;vec3 base=mix(uPap,uLite,uNit*.55),alb=COL[int(vI.z+.5)];
  float bn=burnAt(P,a.r*.6+b.r*.4);if(bn<0.&&k!=11)discard;
  float sh=mix(1.,smoothstep(.30,.62,shad1(P,N)),uShK);
@@ -82,7 +86,10 @@ void main(){int k=int(vI.x+.5);if(k!=11&&k!=9&&cutOf(k,vQ,vZ,vI.w,k<8||k==12)>0.
  if(k==5&&vS.x<0.){float r=vQ.y/.34,u=vQ.x/.95+.5*mod(floor(r),2.);alb*=mix(.62,1.,step(.10,fract(r))*step(.05,fract(u)))*(.9+.25*fract(sin(floor(u)*12.9+floor(r)*78.2)*43.7));} // the wall of the town, in bricks
  else if(k==5){ // a wall: posts, a sill and windows with a lattice; the paper of the windows is lit in the evening
   vec2 s=vZ;float n=max(1.,floor(s.x*2./2.1)),w=2.*s.x/n,u=(fract((vQ.x+s.x)/w)-.5)*w,v=vQ.y;bool door=abs(floor((vQ.x+s.x)/w)-floor(n*.5))<.5;float fr=max(abs(u)-w*.5+.17,abs(v)-s.y+.16);
-  float la=min(abs(fract(u/.34)-.5)*.34,abs(fract(v/.34+.5)-.5)*.34);bool win=fr<0.&&(door?abs(u)>.05:la>.045);alb=win?COL[0]*vec3(.98,.90,.80):alb;if(win)glow+=uNit*(1.15+.25*sin(vI.w*50.+floor((vQ.x+s.x)/w)*7.))+.10;}
+  float la=min(abs(fract(u/.34)-.5)*.34,abs(fract(v/.34+.5)-.5)*.34);bool win=fr<0.&&(door?abs(u)>.05:la>.045);alb=win?COL[0]*vec3(.98,.90,.80):alb;if(win)glow+=uNit*(1.15+.25*sin(vI.w*50.+floor((vQ.x+s.x)/w)*7.))+.10;
+  // behind some windows somebody sits: head and shoulders on the lit paper
+  float who=fract(sin(vI.w*91.7+floor((vQ.x+s.x)/w)*37.3)*437.5);if(win&&!door&&who>.62){vec2 m=vec2(u-(who-.81)*1.4,v);float f=min(min(length(m-vec2(0.,.12))-.19,length(m-vec2(.03,.33))-.075),length((m-vec2(0.,-.62))*vec2(1.,.72))-.38);if(f<0.){glow*=1.-.80*uNit;alb*=1.-.55*uNit;}}}
+ if(k==13){key=2.2;vec2 e=vec2(abs(vQ.x/vZ.x+.05)-.12,(vQ.y/vZ.x-.29)*1.5);if(length(e)<.065){alb=vec3(1.,.72,.25);glow=.25+1.6*uNit;}} // its eyes shine at night
  if(k==10){float ri=abs(fract(vQ.x*5.5+.5)-.5);bool cap=abs(vQ.y-.08)>.29;alb=cap?COL[4]:vec3(.80,.17,.10);if(!cap&&ri<.06)alb*=.72;if(!cap)glow=.35+uNit*1.25;key=1.7;side=1.;}
  if(glow<.3||k!=10)alb=mix(alb,vec3(.94,.90,.84)*(.62+.40*dot(alb,vec3(.3,.5,.2))),uPale*smoothstep(-.35,.35,uPale*1.4-1.+a.a*.8+b.r*.5)); // the red is gone
  glow*=1.+.9*uBright*uNit;
@@ -187,9 +194,30 @@ function townSheets() {
       wall(h.x, h.z, h.w - 0.25, h.d - 0.25, 0, y, c[1] === CREAM ? WINE : RED, h.id, h.sd, h.x, h.z);
       roof(h.x, y, h.z, h.w, h.d, h.kind === 'hall' ? [OCHRE, RED, OCHRE, WINE, CREAM] : c, h.id, h.sd, h.x, h.z, h.kind === 'hall' ? 1.15 : 1);
     }
+    // a cat of paper on every sixth roof, and it looks down into the street
+    if (!h.beyond && h.kind !== 'pavilion' && h.kind !== 'tower' && h.id % 6 === 2) {
+      const long = h.w > h.d,
+        at = (max(h.w, h.d) - 2) * (long && h.sd < 0.5 ? -0.7 : 0.7), // where the ridge ends, on the side one sees
+        up = y + 4 * (0.34 + 0.05 * min(h.w, h.d)) * (h.kind === 'hall' ? 1.15 : 1);
+      add([h.x + (long ? at : 0), up + 1.05, h.z + (long ? 0.1 : at)], [1.25, 0, 0], [0, 1.08, -0.62], T_CAT, c[3] === CREAM || c[3] === SAND ? WINE : CREAM, h.id, h.sd, [0, 0, h.x, h.z]); // prettier-ignore
+    }
     if (!h.beyond) flat(h.x, 0.035, h.z, h.w + 2.9, h.d + 2.9, T_PLOT, CREAM, h.id, h.sd, [h.w, h.d]);
   }
   const free = TOWN_IDS - 1;
+  // kites over the houses behind the wall: butterflies of two sheets, on a string
+  for (const [x, z, k, c, i] of [
+    [-34, -edge + 2.5, 2.7, OCHRE, RED],
+    [41, -edge + 3, 2.3, ROSE, WINE],
+    [edge + 3, -31, 2.4, OCHRE, WINE],
+    [-edge - 3, 22, 2.6, ROSE, RED],
+    [edge + 2, 47, 2.1, SAND, RED],
+  ]) {
+    // prettier-ignore
+    const sd = abs(x * 0.137 + z * 0.071) % 1;
+    add([x, 7.4, z], [k, 0, 0], [0, 0.5 * k, -0.86 * k], T_KITE, c, free, sd, [0, 0, x, z]);
+    add([x, 7.52, z + 0.05], [k * 0.66, 0, 0], [0, 0.33 * k, -0.57 * k], T_KITE, i, free, sd, [0, 0, x, z]);
+    add([x + 1.5, 4.6, z - 1.2], [0.04, 0, 0], [-1.5, 2.8, 1.1], T_POST, WINE, free, sd, [0, 0, x, z]);
+  }
   town.trees.forEach(([x, z, k], n) => {
     const sd = (n * 0.37) % 1,
       c = n % 3 ? [ROSE, CREAM, RED] : [RED, ROSE, CREAM];
@@ -355,10 +383,11 @@ places.town.style = {
 float petal(vec2 p,float n,float r0,float r1,float w){float R=length(p),a=atan(p.x,p.y),x=clamp((R-r0)/(r1-r0),0.,1.),pa=abs(fract(a*n/6.2832)-.5)*6.2832/n*R;return R<r0||R>r1?1.:pa-w*sin(3.1416*pow(x,.75));}`,
   ground: `
  float e=.10*abs(cos((p.x+p.y)*2.6)),bk=blockIn(p)-e,bs=blockIn(p+uSun.xz/max(uSun.y,.3)*.26)-e;
- if(bk>0.){f.c*=vec3(1.02,.945,.90);if(bk>.30&&bk<.38)f.c*=vec3(.93,.76,.73);}
+ // by night the lamps shine through from below: the upper sheet is the lighter one, its cut edge and the flowers glow a little
+ if(bk>0.){f.c*=mix(vec3(1.02,.945,.90),vec3(1.38,1.62,1.36)*(.90+.20*b.b),uNit);if(bk>.30&&bk<.38)f.c*=mix(vec3(.93,.76,.73),vec3(1.35,2.1,1.5),uNit);}
  else{if(bs>0.)f.c*=mix(vec3(.84,.74,.73),vec3(1),uNit*.5);
   float R=length(p);vec2 q=abs(p.x)<abs(p.y)?p:p.yx;
-  if(R<12.2){float k=min(min(petal(p,12.,6.2,11.,.95),petal(p,8.,2.2,5.6,.62)),min(abs(R-11.6)-.13,length(p)-1.1));k=min(k,abs(R-5.9)-.07);float inn=petal(p,12.,7.2,10.2,.42);if(inn<0.)k=1.;if(k<0.)f.c*=mix(vec3(1),vec3(.95,.87,.79),smoothstep(.40,.46,w.r*.55+b.b*.45));} // pale and worn, no clear circle
-  else if(abs(q.x)<6.){vec2 s=vec2(q.x,(fract(q.y/9.)-.5)*9.);float k=petal(s,6.,.35,1.7,.34);k=min(k,abs(abs(q.x)-4.9)-.05);if(k<0.)f.c*=vec3(.97,.90,.84);}}
+  if(R<12.2){float k=min(min(petal(p,12.,6.2,11.,.95),petal(p,8.,2.2,5.6,.62)),min(abs(R-11.6)-.13,length(p)-1.1));k=min(k,abs(R-5.9)-.07);float inn=petal(p,12.,7.2,10.2,.42);if(inn<0.)k=1.;if(k<0.)f.c*=mix(vec3(1),mix(vec3(.95,.87,.79),vec3(1.60,2.5,1.75),uNit),smoothstep(.40,.46,w.r*.55+b.b*.45));} // pale and worn, no clear circle
+  else if(abs(q.x)<6.){vec2 s=vec2(q.x,(fract(q.y/9.)-.5)*9.);float k=petal(s,6.,.35,1.7,.34);k=min(k,abs(abs(q.x)-4.9)-.05);if(k<0.)f.c*=mix(vec3(.97,.90,.84),vec3(1.45,2.1,1.55),uNit);}}
  f.c=drained(f.c,p);`,
 };

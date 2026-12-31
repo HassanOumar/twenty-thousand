@@ -116,7 +116,8 @@ const save = (() => {
   safe(() => addEventListener('pagehide', () => timer && write()));
   return me;
 })();
-const OPT = { sound: 80, music: 60, calm: false, bright: false, large: false, few: false, rumble: true, keys: {} };
+// mute: the whole sound is off
+const OPT = { mute: false, sound: 80, music: 60, calm: false, bright: false, large: false, few: false, rumble: true, keys: {} };
 const opt = (name) => save.get('set.' + name, OPT[name]);
 function setOpt(name, value) {
   save.set('set.' + name, value);

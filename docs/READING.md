@@ -16,10 +16,13 @@ Soldiers who run to a spot and stand there, or who stand pale in their ranks, ha
 |---|---|---|---|
 | Pale soldiers in ranks | asleep, harmless | bare clay, no ink, heads bowed, eyes shut, dust falling off, a slow breath that goes through the rank; never the grey of something switched off | a free ring, before they wake |
 | Waking | a noise or the script woke them | ink rises from the feet, heads lift one after the other from the side of the noise, dust springs off | get away, or close the ring quickly |
-| Loose soldiers | they come for you | dark ink, leaning forward, running | draw them into a crowd |
-| Running together and standing | they form a block, and it will charge | **a flag-bearer stands in the middle first, the others run to the flag.** The flag fills from the bottom with red, about 6 to 9 seconds. When it is full: stamp, spears down, arrows on the ground, charge | draw round them before the flag is full. A block in a ring drops its flag, and it burns |
-| A block that comes a field nearer | they close in on the beat of the drum | all take their steps together, the flag points where they go | leave through the lane |
-| Stepping back | the giant comes, or a breath | they turn round and look at what they make room for, or kneel | rest, choose, draw |
+| Loose soldiers | they hunt you, more and more of them, and never give up | dark ink, leaning forward, running | keep moving, lead them behind you, turn and draw round them |
+| A block with a flag that fills | it will charge | a flag-bearer in its middle. The flag fills from the bottom with red, about 6 to 9 seconds. When it is full: stamp, spears down, arrows on the ground, charge. They pour along the red road as a stream, the quick ones first, the slow ones up to ten metres behind; some of them, or all, then turn round and stay on you | draw round them before the flag is full. A block in a ring drops its flag, and it burns |
+| A block that breaks its ranks | they join the hunt | the flag falls, all of them run at you | lead them away, or ring them while they are still close together |
+| A block that comes a field nearer | they close in on the beat of the drum | one block after the other sets out, in a bend, pulled out long, each man at his own pace; the flag points where they go | leave through the lane |
+| Stepping back | the giant comes | they turn round and look at what they make room for, or kneel | rest, choose, draw |
+
+**Only sleepers stand in ranks.** Whoever is awake belongs to a mob: a ragged heap, no two alike, and nobody in step with his neighbour. In step are only those who stamp before they run, and shields.
 
 A block without a flag does not stand still. A flag that is full never waits longer.
 
@@ -45,14 +48,15 @@ Every colour on the ground has one meaning, everywhere, in all six places, by da
 - After a night the pay says what it is: "+6,000 gunpowder", and until the first thing is bought: "Buys upgrades you keep for every night".
 - In a night all else is one line of two to six words, said as an action ("Full flag: they attack", "Draw round it to heal"). All of them are in `src/pages/few-words.js`.
 - A page has a heading, one sentence on what it is for where that is not plain, and then only names, numbers and pictures. Where one chooses (`src/pages/choice.js`), every choice has a picture, a name and one sentence.
+- A number has its word beside it: "200 broken", "17,400 on the field".
 - **No icon without its name.** A button says in plain words what it opens and what is chosen now ("Play as: The apprentice").
-- **A card of the choice says two things.** The band of its column says *when* it works (ring: when you close a ring; weapon: every ring and third strike; you: all the time), the card itself only *what* then happens.
+- **A card of the choice says two things.** The band says what it is good for (Stronger rings, Fights beside you, Stronger strikes, Keeps you alive), the card itself only *what* then happens. One card may add why it is the right one just now.
 
 The page **"How to play"** begins with the whole game in six pictures: draw rings, strike, get off the red, pick up jade, beat the giant, spend gunpowder. The leaves after it are for looking things up: signs on the ground, fighting, common mistakes, soldiers. Each thing there has a name for what one sees, and a short whole sentence for what it means and what to do. It opens from the map and the pause.
 
 The title screen shows only the name, one line and how to begin. Everything else is on the map.
 
-**Larger text** makes the letters bigger, never the layout: font sizes in `style.css` use `--t`, everything else `--u`. No page may lose a word at the edge of the screen, with either size, down to a phone.
+**Larger text** makes the letters bigger, never the layout: font sizes in `style.css` and `phone.css` use `--t`, everything else `--u`. No page may lose a word at the edge of the screen, with either size, down to a phone.
 
 ## One new thing at a time
 

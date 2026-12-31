@@ -54,37 +54,37 @@ if (hasScreen)
     stage.play(n, () => {
       result.sky = stage.t >= tales[n].len;
       next();
-    });
+    }, true);
     return { skip: () => stage.skip() };
   });
 
 // ── after a lost night. The number: how many nights must be won before this is remembered
 const MEMORIES = [
-  [0, 'He never said I drew it badly. He said, again.'],
-  [0, 'Draw the ring. Close it. Look up.'],
-  [0, 'The hat was too big for me. It still is, a little.'],
-  [0, 'He used to say: the dark is only a sheet of paper.'],
-  [0, 'Powder is patient, he said. Be patient too.'],
-  [0, 'When I fell as a child, he waited until I stood.'],
-  [0, 'I asked him how it works. He said: first look up, then ask.'],
-  [0, 'I could smell the powder in his sleeves for years.'],
-  [0, 'A ring wants to be closed. I had to learn that.'],
-  [1, 'His mark was on every one of them. I began to look for it.'],
-  [1, 'Someone had painted their faces with great care.'],
-  [1, 'They never struck when I stood in the dark.'],
-  [1, 'He made toys in winter, when no one wants fireworks.'],
-  [2, 'The hills had nails in them.'],
-  [2, 'Behind the scenery it was very quiet.'],
-  [2, 'I found a very small shoe by the river.'],
-  [3, 'I slept badly after that. He was so small.'],
-  [3, 'A big shadow needs only a small lamp.'],
-  [3, 'I was afraid of the dark too, once. He lit a candle.'],
-  [4, 'Two tracks in the snow. I thought of them often.'],
-  [4, 'He had left me the hat. He had meant me to come.'],
-  [5, 'I kept one paper boat. I have it still.'],
-  [5, 'A hundred nights he had asked for the sky.'],
-  [5, 'Do not be angry with him, the last boat said.'],
+  [0, 'When my ring went wrong, my master said only one word: again.'],
+  [0, 'Draw the ring, he said. Close it. Then look up.'],
+  [0, 'His hat was much too big for me. I wore it anyway.'],
+  [0, 'The night is only black paper, my master said. Paint on it.'],
+  [0, 'My first rocket did not fly. Neither did the next nine.'],
+  [0, 'When I fell, he never scolded me. He waited until I stood.'],
+  [0, 'I asked how fireworks work. He said: first look up, then ask.'],
+  [0, 'His sleeves always smelled of gunpowder. I missed that most.'],
+  [0, 'An open ring is only a line, he told me. Close it.'],
+  [0, 'Somewhere below, my master was waiting. So I went down again.'],
+  [1, 'My master’s mark was on every soldier. I did not want to believe it.'],
+  [1, 'Every soldier had a painted face. Somebody had taken great care.'],
+  [1, 'All winter my master had painted small faces. I never asked him why.'],
+  [2, 'I leaned against a hill. It was only wood and paint.'],
+  [2, 'By the river I found a shoe. It was very small.'],
+  [3, 'I could not sleep after that night. The Emperor was so small.'],
+  [3, 'He had looked like a giant. It was only his shadow.'],
+  [3, 'I was once afraid of the dark too. My master left a candle burning.'],
+  [4, 'Two tracks in the snow, side by side. Nobody had dragged him away.'],
+  [4, 'The blue cloth on the spears was from his sleeve. He wanted me to follow.'],
+  [5, 'My master had sent me a hundred paper boats. I kept one.'],
+  [5, 'Do not be angry with the boy, my master wrote.'],
+  [5, 'The soldiers were never evil. They had only run to my light.'],
   [6, 'The night belongs to everyone again.'],
+  [6, 'The boy still sleeps beside a small lamp. My master lights it for him.'],
 ];
 const lostLine = () => {
   const n = save.get('tale.lost', 0);

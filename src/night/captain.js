@@ -22,7 +22,7 @@ on('travelled', () => Object.assign(dir, { captain: null, captainT: run + 40 }))
 const behindShields = (i) => {
   if (byRing > 3 || !fm[i]) return false;
   const f = drillAt[fm[i]];
-  return !!f?.lock && abs(ox[i]) < 3.1 && abs(oz[i]) < 3.1;
+  return !!f?.lock && hypot(ox[i], oz[i]) < 3.3;
 };
 function callCaptain() {
   if (dir.captain) return null;
@@ -122,7 +122,7 @@ function captainFalls() {
 }
 function panic(x, z, r) {
   let n = 0;
-  const sec = 5;
+  const sec = 2.2;
   for (const f of hosts())
     if (hypot(f.x - x, f.z - z) < r) {
       f.lock = 0;
@@ -210,7 +210,16 @@ function stepCaptain(dt) {
   vz[i] += (cos(c.look) * v - vz[i]) * min(1, dt * 8);
   ux[i] = sin(c.look);
   uz[i] = cos(c.look);
+  // two men do not stand in one place
+  if (d < APART && h.alive && h.dash <= 0) {
+    const s = min(APART - d, 7 * dt) / d,
+      X = px[i] - dx * s,
+      Z = pz[i] - dz * s;
+    if (!solid[clampCell(X, Z)]) ((px[i] = X), (pz[i] = Z));
+    if (dx * h.vx + dz * h.vz < 0) ((h.x = clamp(h.x + dx * s * 0.6, 1.5 - HALF, HALF - 1.5)), (h.z = clamp(h.z + dz * s * 0.6, 1.5 - HALF, HALF - 1.5)));
+  }
 }
+const APART = 1.8; // metres
 function begins(c) {
   const q = CUTS[c.n],
     n = c.n;

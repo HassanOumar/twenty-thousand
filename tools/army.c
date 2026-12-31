@@ -147,12 +147,11 @@ OUT(flow) void flow(int part, float hx, float hz) {
 }
 
 // ───────── everybody walks
-static float hx, hz, dt, kS, kT, kC, clk, run, go, dread;
+static float hx, hz, dt, kS, kT, kC, clk, run, go;
 static int won;
 enum { CHASE, MARCH, HOLD, CHARGE, KEEP, FLEE, RUN, STAND };
 
 #define RISING 1.7f // the same as in weapons/weight.js
-#define BRAVE 0.12f // of all who hunt him, so many come although the others keep `dread` metres away from him (soldiers/one-body.js)
 #define POWDER 0.2f // how fast they cross gunpowder
 static void walkOne(int i) {
   if (fl[i] > 0 && fl[i] <= 1) fl[i] = maxf(0, fl[i] - dt * 6); // above 1 he cracks: weapons/ring.js
@@ -191,8 +190,7 @@ static void walkOne(int i) {
     if (low[i] > 0.3f) s = 0;
     if (m == CHASE) {
       const float bx = far ? fx[c] : x / d, bz = far ? fz[c] : z / d, w = wave(clk * 0.6f + sd[i] * 37) * (d > 7 ? 0.42f : 0.1f);
-      if (d > 30) s *= 1.35f;
-      if (dread > 0 && sd[i] > BRAVE) s *= maxf(-0.8f, minf(1, (d - dread) * 1.25f));
+      if (d > 16) s *= 1.45f;
       ax = bx - bz * w, az = bz + bx * w, ahead = 0;
     } else if (m == MARCH || m == CHARGE) ax = tx[i], az = tz[i];
     else if (m == HOLD || m == RUN) {
@@ -254,8 +252,7 @@ static inline void walkFour(int i) {
   const v4 zz = wasm_i32x4_shuffle(wasm_i32x4_shuffle(a, b, 2, 6, 2, 6), wasm_i32x4_shuffle(c, e, 2, 6, 2, 6), 0, 1, 4, 5);
   const v4 ax = pick(wasm_i64x2_shuffle(ab, ce, 1, 3), mul(x, r), far), az = pick(zz, mul(z, r), far);
   const v4 w = mul(wave4(add(S(clk * 0.6f), mul(get(sd + i), S(37)))), pick(S(0.42f), S(0.1f), gt(d, S(7))));
-  v4 s = mul(mul(get(sp + i), A), pick(S(go * moodSpeed[0] * 1.35f), S(go * moodSpeed[0]), gt(d, S(30))));
-  if (dread > 0) s = mul(s, pick(wasm_f32x4_pmax(S(-0.8f), wasm_f32x4_pmin(one, mul(sub(d, S(dread)), S(1.25f)))), one, gt(get(sd + i), S(BRAVE))));
+  v4 s = mul(mul(get(sp + i), A), pick(S(go * moodSpeed[0] * 1.45f), S(go * moodSpeed[0]), gt(d, S(16))));
   // how much room there is one step ahead
   const v4 lim = S(GW - 1), hh = S(HALF), cx = wasm_f32x4_pmax(O, wasm_f32x4_pmin(add(add(X, ax), hh), lim)), cz = wasm_f32x4_pmax(O, wasm_f32x4_pmin(add(add(Z, az), hh), lim));
   const v4 cc = wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_trunc_sat_f32x4(cz), wasm_i32x4_splat(GW)), wasm_i32x4_trunc_sat_f32x4(cx));
@@ -287,8 +284,8 @@ static inline void walkFour(int i) {
   put(uz + i, add(iz, mul(sub(and(mul(W, q), turn), iz), k)));
   put(ph + i, add(get(ph + i), mul(l, S(dt * 3.1f))));
 }
-OUT(walk) void walk(int n, float dt_, float hx_, float hz_, float run_, float clk_, float go_, float kS_, float kT_, float kC_, int won_, float dread_) {
-  dread = dread_, dt = dt_, hx = hx_, hz = hz_, run = run_, clk = clk_, go = go_, kS = kS_, kT = kT_, kC = kC_, won = won_;
+OUT(walk) void walk(int n, float dt_, float hx_, float hz_, float run_, float clk_, float go_, float kS_, float kT_, float kC_, int won_) {
+  dt = dt_, hx = hx_, hz = hz_, run = run_, clk = clk_, go = go_, kS = kS_, kT = kT_, kC = kC_, won = won_;
   int i = 0;
   const v4 O = S(0);
   for (; i + 4 <= n; i += 4) {
@@ -634,7 +631,7 @@ OUT(see) int see(int n, float back, float dt_, float deep, float nearW, int most
     o[4] = lx, o[5] = lz, o[6] = ux[i], o[7] = uz[i];
     o[8] = fl[i], o[9] = sizes[t] * (0.93f + sd[i] * 0.14f) * (body ? gSize[i] : 1), o[10] = t + sd[i], o[11] = aw[i];
     if (body && parts[0] < 16380) parts[0]++, parts[parts[0] * 2] = (i32)(o - inst) / 16, parts[parts[0] * 2 + 1] = i;
-    o[12] = act[i], o[13] = minf(1, daze[i] * 3), o[14] = up < 0.02f && !body ? minf(1, low[i]) : 0, o[15] = body ? 1 : pace[i];
+    o[12] = act[i], o[13] = minf(1, daze[i] * 3), o[14] = body ? 0 : up < 0.02f ? minf(1, low[i]) : low[i] > 0.5f ? minf(minf(1, low[i]), 1.7f - up * 1.77f) : 0, o[15] = body ? 1 : pace[i];
   }
   // the nearest lantern bearers: they light the ground
   const int s = shapeOf[1] & 15;

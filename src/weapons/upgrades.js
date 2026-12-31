@@ -1,7 +1,8 @@
 // ───────── upgrades: a plan, not a lottery (docs/DESIGN.md)
 // Every choice asks the same: something for the ring, a weapon, or something for the hero. One carries at most two of each, and each grows in three steps.
+// Who has just begun chooses between two cards out of a few plain things, and carries four at most (`few` below).
 // All of it is data. What a thing does is written in weapons/weapons.js (weapon, me) and weapons/ringcraft.js (ring), its little film in weapons/cards.js.
-//   offer()        [ring, weapon, me]: a key or null each. A card stays until it is taken, or was passed over twice
+//   offer()        [ring, weapon, me], for a beginner [stronger, new]: a key or null each. A card stays until it is taken, or was passed over twice
 //   cardOf(key)    everything a card shows          carried()    { ring: [key or null, …], weapon: […], me: […] }
 //   stepOf(key)    0 to 3                            takeUp(key)  takes it, returns the pairs that this makes
 //   brokenBy()     [[key, soldiers], …]              bringable(), night.bring, lastBrought()   what comes along from the start
@@ -41,30 +42,31 @@ const ico = {
 };
 // kind       'ring' makes the drawn ring stronger, 'weapon' fights while one draws, 'me' keeps the hero alive
 // n          the number that grows from step to step; the code reads it with nOf(key)
-// steps      what the player will see at each step: one short sentence, and each step looks different from the one before
+// steps      what the player will see at each step: one short sentence that is understood alone, without the name of its kind. Where something is counted,
+//            the next step says how many there were. Each step looks different from the one before
 const UP = {
   // the first three of every kind are known from the first night on
-  echo: { name: 'Double blast', kind: 'ring', pig: 'rose', n: [2, 3, 4], steps: ['It explodes twice.', 'It explodes three times.', 'It explodes four times. The last blast is round you.'] },
-  pull: { name: 'Whirlpool', kind: 'ring', pig: 'indigo', n: [1.5, 5, 7], steps: ['It pulls soldiers in first.', 'It pulls them in from far away.', 'It pulls and explodes twice.'] },
-  long: { name: 'Longer line', kind: 'ring', pig: 'gold', n: [90, 125, 170], steps: ['Longer line, so bigger rings.', 'Even longer: four blocks fit in.', 'Nobody can sweep your line away.'] },
-  burn: { name: 'Burning line', kind: 'ring', pig: 'vermilion', n: [0, 4, 6], steps: ['Your line burns whoever touches it.', 'The ground inside keeps burning.', 'Your line is a wall of fire.'] },
-  fall: { name: 'Falling ring', kind: 'ring', pig: 'indigo', n: [1, 2, 3], steps: ['A second ring falls on another block.', 'Two more rings fall.', 'Three more rings, as big as yours.'] },
-  spikes: { name: 'Sharp corners', kind: 'ring', pig: 'vermilion', n: [5, 7, 9], steps: ['Its corners shoot spears. Draw a star!', 'The spears explode, too.', 'Spears fly from every side.'] },
-  eight: { name: 'Linked rings', kind: 'ring', pig: 'gold', n: [2, 3, 5], steps: ['Draw two side by side: both explode again.', 'It works with three rings, too.', 'It works with five rings, too.'] },
-  frost: { name: 'Freezing ring', kind: 'ring', pig: 'indigo', n: [3, 4, 5], steps: ['It freezes soldiers nearby. Strike them!', 'Your weapons break frozen soldiers, too.', 'A frozen soldier breaks his neighbours.'] },
+  echo: { name: 'Double blast', kind: 'ring', pig: 'rose', n: [2, 3, 4], steps: ['Every ring explodes twice.', 'Every ring explodes three times, not two.', 'Four times, not three. The last blast is round you.'] },
+  pull: { name: 'Whirlpool', kind: 'ring', pig: 'indigo', n: [1.5, 5, 7], steps: ['Your ring pulls soldiers in, then it explodes.', 'Your ring pulls them in from far away.', 'Your ring pulls and explodes twice.'] },
+  long: { name: 'Longer line', kind: 'ring', pig: 'gold', n: [90, 125, 170], steps: ['Your line is longer: draw bigger rings.', 'Even longer: four blocks fit into a ring.', 'Nobody can sweep your line away.'] },
+  burn: { name: 'Burning line', kind: 'ring', pig: 'vermilion', n: [0, 4, 6], steps: ['Your line burns whoever touches it.', 'The ground inside your ring keeps burning.', 'Your line is a wall of fire.'] },
+  fall: { name: 'Falling ring', kind: 'ring', pig: 'indigo', n: [1, 2, 3], steps: ['A second ring falls on another block.', 'Two more rings fall, not one.', 'Three more rings fall, as big as yours.'] },
+  spikes: { name: 'Sharp corners', kind: 'ring', pig: 'vermilion', n: [5, 7, 9], steps: ['Corners of your ring shoot spears. Draw a star!', 'The spears explode, too.', 'Spears fly from every side of your ring.'] },
+  eight: { name: 'Linked rings', kind: 'ring', pig: 'gold', n: [2, 3, 5], steps: ['Draw two rings side by side: both explode again.', 'It works with three rings, too.', 'It works with five rings, too.'] },
+  frost: { name: 'Freezing ring', kind: 'ring', pig: 'indigo', n: [3, 4, 5], steps: ['Your ring freezes soldiers nearby. Strike them!', 'Your weapons break frozen soldiers, too.', 'A frozen soldier breaks his neighbours.'] },
 
-  rockets: { name: 'Rockets', kind: 'weapon', pig: 'vermilion', n: [1, 3, 5], steps: ['A rocket flies at them.', 'Three rockets fly at them.', 'Five rockets that burst into stars.'] },
-  blades: { name: 'Circling blades', kind: 'weapon', pig: 'malachite', n: [2, 4, 7], steps: ['Two blades circle round you.', 'Four blades, further out.', 'A second circle of blades.'] },
-  dragon: { name: 'Fire dragon', kind: 'weapon', pig: 'vermilion', n: [1, 1, 2], steps: ['A fire dragon attacks them.', 'It grows and breathes fire.', 'A second dragon attacks them.'] },
-  gong: { name: 'War gong', kind: 'weapon', pig: 'gold', n: [6, 8, 9], steps: ['It stops them all for a moment.', 'It also breaks those next to you.', 'Every dash sounds it, too.'] },
-  thunder: { name: 'Lightning', kind: 'weapon', pig: 'indigo', n: [6, 9, 9], steps: ['Lightning hits them.', 'It jumps through a whole block.', 'It hits three blocks at once.'] },
-  wheel: { name: 'Fire wheel', kind: 'weapon', pig: 'gold', n: [1, 2, 3], steps: ['A burning wheel rolls over them.', 'A second wheel rolls behind you.', 'The wheels roll back to you.'] },
-  kite: { name: 'Bomb kite', kind: 'weapon', pig: 'rose', n: [1, 1, 2], steps: ['A kite drops bombs on them.', 'It drops big fire lanterns, too.', 'A second kite drops bombs.'] },
-  tiger: { name: 'Paper tiger', kind: 'weapon', pig: 'gold', n: [1, 1, 2], steps: ['A paper tiger jumps on them.', 'Its roar stops everybody near it.', 'A second tiger jumps on them.'] },
+  rockets: { name: 'Rockets', kind: 'weapon', pig: 'vermilion', n: [1, 3, 5], steps: ['A rocket hits soldiers far away.', 'Three rockets instead of one.', 'Five rockets instead of three. They burst into stars.'] },
+  blades: { name: 'Circling blades', kind: 'weapon', pig: 'malachite', n: [2, 4, 7], steps: ['Two blades cut whoever comes close.', 'Four blades instead of two.', 'Seven blades in two circles.'] },
+  dragon: { name: 'Fire dragon', kind: 'weapon', pig: 'vermilion', n: [1, 1, 2], steps: ['A fire dragon burns its way through a crowd.', 'The dragon grows and breathes fire.', 'Two dragons instead of one.'] },
+  gong: { name: 'War gong', kind: 'weapon', pig: 'gold', n: [6, 8, 9], steps: ['Everybody near you stands still for a moment.', 'The gong also breaks those next to you.', 'Every dash sounds the gong, too.'] },
+  thunder: { name: 'Lightning', kind: 'weapon', pig: 'indigo', n: [6, 9, 9], steps: ['Lightning jumps from soldier to soldier.', 'Lightning jumps through a whole block.', 'Lightning hits three blocks at once.'] },
+  wheel: { name: 'Fire wheel', kind: 'weapon', pig: 'gold', n: [1, 2, 3], steps: ['A burning wheel clears a long path.', 'Two wheels instead of one.', 'Three wheels, and they roll back to you.'] },
+  kite: { name: 'Bomb kite', kind: 'weapon', pig: 'rose', n: [1, 1, 2], steps: ['A kite flies round you and drops bombs.', 'The kite drops big fire lanterns, too.', 'Two kites instead of one.'] },
+  tiger: { name: 'Paper tiger', kind: 'weapon', pig: 'gold', n: [1, 1, 2], steps: ['A paper tiger jumps where most soldiers stand.', "The tiger's roar stops everybody near it.", 'Two tigers instead of one.'] },
 
   brush: { name: 'Great brush', kind: 'me', pig: 'gold', n: [1.28, 1.34, 1.4], steps: ['Your strikes reach much further.', 'Your third strike sends out a wave of fire.', 'A fourth strike hits everybody round you.'] },
   ember: { name: 'Living sparks', kind: 'me', pig: 'vermilion', n: [1, 1, 1], steps: ['After every ring you keep one spark.', 'A dash through soldiers gives a spark.', 'A ring that breaks 150 gives three sparks.'] },
-  heart: { name: 'Strong heart', kind: 'me', pig: 'malachite', n: [1, 1, 2], steps: ['When you fall, you get up again. Once.', 'Every ring heals you a little.', 'You get up twice, with a great blast.'] },
+  heart: { name: 'Strong heart', kind: 'me', pig: 'malachite', n: [1, 1, 2], steps: ['When you fall, you get up again. Once.', 'Every ring heals you a little.', 'You get up twice, not once, with a great blast.'] },
   feet: { name: 'Great leap', kind: 'me', pig: 'malachite', n: [1.08, 1.12, 1.16], steps: ['Strike while you run: you leap at them.', 'Crowds slow you down much less.', 'After a ring you run fast and knock them over.'] },
   dash: { name: 'Fire dash', kind: 'me', pig: 'indigo', n: [1, 1, 2], steps: ['You can dash twice in a row.', 'Your dash leaves a wall of fire.', 'Dash into a block, and it breaks.'] },
   magnet: { name: 'Jade blades', kind: 'me', pig: 'malachite', n: [3, 5, 7], steps: ['Your third strike throws your jade as blades.', 'Your ring pulls all the jade to you.', 'Every jade blade heals you a little.'] },
@@ -72,7 +74,7 @@ const UP = {
 const KINDS = ['ring', 'weapon', 'me'],
   MOST = 3, // the last step
   ROOM = 2, // so many of a kind can be carried
-  FIRST = ['echo', 'pull', 'long', 'rockets', 'blades', 'dragon', 'heart', 'brush', 'dash', 'ember', 'feet']; // known from the start; the others come with badges (pages/book.js)
+  FIRST = ['rockets', 'blades', 'echo', 'heart', 'brush', 'dragon', 'long', 'dash', 'pull', 'ember', 'feet']; // no badge is needed for these, in the order in which one meets them (`few`); the others come with badges (pages/book.js)
 const stepOf = (k) => min(MOST, lv[k] || 0),
   nOf = (k, s = stepOf(k)) => UP[k].n[clamp(s, 1, MOST) - 1];
 // A ring power and a weapon that go together, made as soon as both are at step two: [ring, weapon, name, what the player sees]
@@ -89,8 +91,35 @@ const COMBO = [
   ['burn', 'tiger', 'Burning tiger', 'A ring of fire goes up where the tiger lands.'],
   ['eight', 'dragon', 'Endless knot', 'A fire dragon runs round all your linked rings.'],
 ];
+// What a thing is good for: the band of its card (GOOD_FOR, pages/cards.js), so that one can choose by the way one plays. Rings, weapons, and what is left:
+// (measured with the test player, one thing alone at step two: none makes a giant fall clearly sooner, so no card says so)
+const GOOD = { ember: 'ring', brush: 'strike', feet: 'strike', magnet: 'strike', heart: 'life', dash: 'life' };
+const goodFor = (k) => EXTRA[k]?.good || GOOD[k] || UP[k].kind;
+// When nothing is left that could grow, the end of the fuse still pays: one of these two, used up at once
+const EXTRA = {
+  soup: {
+    name: 'Hot soup',
+    good: 'life',
+    pig: 'malachite',
+    text: 'You get 40 health back, now.',
+    now() {
+      const h = hero;
+      h.hp = min(h.max, h.hp + 40);
+      ring3(h.x, h.z, 2.4, 0.5, pigment('malachite'), 0.6);
+    },
+  },
+  salvo: {
+    name: 'Big bang',
+    good: 'crowd',
+    pig: 'gold',
+    text: 'Everybody near you breaks, now.',
+    now() {
+      for (const [t, r] of [[0.12, 7], [0.5, 11]]) later(t, () => hero.alive && makeRing(circle(hero.x, hero.z, r), { soft: true, dur: 0.2, pig: r > 7 ? 'gold' : 'vermilion', by: 'debut' }));
+    },
+  },
+};
 const has = (n) => combos.has(n),
-  kindOf = (k) => UP[k].kind,
+  kindOf = (k) => UP[k]?.kind,
   blast = () => loud,
   power = () => 1 + 0.055 * level;
 // What weapons do. They grow with the soldiers' health, but slower than it: late in the night a weapon alone breaks nobody at once, the ring does.
@@ -102,6 +131,27 @@ let loud = 1; // above 1 while a thing that was just chosen shows itself
 const shut = new Set(Object.keys(UP).filter((k) => !FIRST.includes(k))); // not found yet: the weapon book opens them (pages/book.js)
 const known = (k) => !shut.has(k) && !maker.not?.includes(k);
 let late = new Set(); // still shut when this night began: what a badge brings now is for the next one
+// Who has just begun meets few things, one new one after the other. The first night knows the first five of FIRST; each night after it knows one more, a won
+// place another one, and what a badge brought counts too. With fewer than eight there are two cards: one that makes something stronger, one that is new.
+// Until a night is won, or six were played, he carries four things at most, so that he sees what each of them does.
+const few = {
+  at: 0, // nights before this one
+  two: false, // two cards
+  most: 99, // so many things at a time
+  soon: new Set(), // of FIRST: comes in one of the next nights
+  took: [], // what he carries, in the order in which it came
+  reset() {
+    const n = botOn ? 99 : save.get('sum.nights', 0),
+      wins = PLACES.filter((id) => save.get('best.' + id + '.won', 0) > 0).length,
+      found = Object.keys(UP).filter((k) => !shut.has(k) && !FIRST.includes(k)).length,
+      know = n > 7 ? 99 : 5 + n + wins;
+    few.at = n;
+    few.soon = new Set(FIRST.slice(max(5, know - found)));
+    few.two = know < 8;
+    few.most = wins || n > 5 ? 99 : 4 + min(n, 2);
+    few.took = [];
+  },
+};
 const mineOf = (kind) => Object.keys(lv).filter((k) => stepOf(k) && UP[k]?.kind === kind);
 const carried = () => Object.fromEntries(KINDS.map((kind) => [kind, Array.from({ length: ROOM }, (_, i) => mineOf(kind)[i] || null)]));
 const partner = (c, k) => (c[0] === k ? c[1] : c[0]);
@@ -110,18 +160,27 @@ const pairOf = (k) => COMBO.filter((c) => (c[0] === k || c[1] === k) && !has(c[2
 // what a badge has just brought comes first, until it was taken once, for three nights at most
 const justFound = (k) => !!save.get('got.up.' + k, 0) && save.get('found.' + k, 0) < 4;
 on('chose', (k) => !botOn && save.get('got.up.' + k, 0) && save.set('found.' + k, 4));
-const table = { ring: null, weapon: null, me: null }, // the three cards that lie there now
-  passed = { ring: 0, weapon: 0, me: 0 }, // how often each was left lying
+on('chose', (k) => !botOn && state === 'play' && !yardOn && save.add('had.' + k)); // so often in a life
+const table = { ring: null, weapon: null, me: null, up: null, new: null }, // the cards that lie there now: one of each kind, or the two of a beginner
+  passed = { ring: 0, weapon: 0, me: 0, up: 0, new: 0 }, // how often each was left lying
   away = {}; // refused twice: it does not come back before this level
 const AWAY = 3, // choices
   turnOf = {}; // tonight's order of the things: drawn once, so a night has its own colour and nothing jumps about
+const allMine = () => KINDS.flatMap(mineOf),
+  // four are enough at first, one more in each of the next nights; and one more as soon as there are no two left that could grow
+  roomFor = () => allMine().length < few.most || allMine().filter((k) => stepOf(k) < MOST).length < 2;
+// everything he carries, what he had from the start first, then in the order in which he took it
+const inHand = () => allMine().sort((a, b) => few.took.indexOf(a) - few.took.indexOf(b));
+const mayBeNew = (k) => !stepOf(k) && known(k) && !late.has(k) && !few.soon.has(k) && roomFor();
 // everything this kind could offer now, the best first
 function wishes(kind) {
   const mine = mineOf(kind),
+    fresh = mine.length < ROOM ? Object.keys(UP).filter((k) => kindOf(k) === kind && mayBeNew(k)) : [],
+    // as long as there is little to choose from, the third step waits until nothing new is left: else he would have it much too soon
+    most = few.most < 99 && fresh.length ? 2 : MOST,
     grow = mine
-      .filter((k) => stepOf(k) < MOST)
-      .sort((a, b) => wouldPair(b) - wouldPair(a) || stepOf(a) - stepOf(b) || mine.indexOf(a) - mine.indexOf(b)),
-    fresh = mine.length < ROOM ? Object.keys(UP).filter((k) => kindOf(k) === kind && !stepOf(k) && known(k) && !late.has(k)) : [];
+      .filter((k) => stepOf(k) < most)
+      .sort((a, b) => wouldPair(b) - wouldPair(a) || stepOf(a) - stepOf(b) || mine.indexOf(a) - mine.indexOf(b));
   fresh.sort((a, b) => justFound(b) - justFound(a) || !!pairOf(b) - !!pairOf(a) || turnOf[a] - turnOf[b]);
   // the first of a kind grows to step two before a second one is offered: so the second meets something that it can pair with
   return mine.length && stepOf(mine[0]) < 2 && !(fresh[0] && justFound(fresh[0])) ? [...grow, ...fresh] : [...fresh, ...grow];
@@ -130,7 +189,62 @@ const wouldPair = (k) => {
   const c = pairOf(k);
   return +(!!c && stepOf(k) + 1 >= 2 && stepOf(partner(c, k)) >= 2);
 };
+// Two cards. With nothing but his first weapon: two new things. After that one that grows, always the one with the fewest steps, and beside it one that is new
+function offerTwo() {
+  const bare = vowed('bare'),
+    ok = (k) => !(bare && kindOf(k) === 'weapon'),
+    mine = inHand().filter(ok),
+    grow = mine.filter((k) => stepOf(k) < MOST).sort((a, b) => stepOf(a) - stepOf(b)),
+    fresh = Object.keys(UP)
+      .filter((k) => ok(k) && mayBeNew(k) && mineOf(kindOf(k)).length < ROOM)
+      .sort((a, b) => justFound(b) - justFound(a) || turnOf[a] - turnOf[b]),
+    pick = (at, list, not) => {
+      const l = list.filter((k) => k !== not),
+        free = l.filter((k) => !(away[k] > level)),
+        all = free.length ? free : l;
+      if (!all.includes(table[at]) || (passed[at] > 0 && all.length > 1)) {
+        const next = all.find((k) => k !== table[at]) || null;
+        if (all.includes(table[at]) && next) away[table[at]] = level + AWAY + 1;
+        table[at] = next;
+        passed[at] = 0;
+      }
+      return table[at];
+    };
+  const young = mine.length < 2 && fresh.length > 1,
+    a = pick('up', young || !grow.length ? fresh : grow);
+  // never two weapons side by side as long as there is anything else: two weapons are no choice, and one may win without any
+  const l = fresh.length > (fresh.includes(a) ? 1 : 0) ? fresh : grow,
+    // two cards that are good for the same are no choice either
+    // and what was just refused does not lie there again as long as there is anything else
+    rested = (k) => !(away[k] > level) && !(passed.new > 0 && k === table.new),
+    free = [l, fresh, grow].map((q) => q.filter((k) => k !== a && rested(k))),
+    apart = a && ([...free.map((q) => q.filter((k) => goodFor(k) !== goodFor(a))), ...free, ...[l, fresh, grow].map((q) => q.filter((k) => k !== a && goodFor(k) !== goodFor(a)))].find((q) => q.length)),
+    other = apart || (a && kindOf(a) === 'weapon' ? [l, fresh, grow].map((q) => q.filter((k) => k !== a && kindOf(k) !== 'weapon')).find((q) => q.length) : null);
+  return [a, pick('new', other || l, a) || null];
+}
+// One of the cards may be the right one just now, and then it says why in a few words: [which, why], or null when it is a matter of taste
+function advise(keys) {
+  const which = (f) => keys.findIndex((k) => k && f(k)),
+    best = Object.entries(tally).filter(([k]) => stepOf(k) && !(k in EXTRA)).sort((a, b) => b[1] - a[1])[0],
+    list = [
+      [hero.hp < hero.max * 0.45, (k) => k === 'soup' || k === 'heart', 'You are badly hurt'],
+      [!few.two, (k) => cardOf(k).pair?.now, ''], // the card itself says what this makes
+      [hero.hp < hero.max * 0.45, (k) => goodFor(k) === 'life', 'You are badly hurt'],
+      [best?.[1] >= 80, (k) => k === best[0], best && `Your best tonight: ${fmt(best[1])} broken`],
+    ];
+  for (const [now, f, why] of list) {
+    const i = now ? which(f) : -1;
+    if (i >= 0) return [i, why];
+  }
+  return null;
+}
 function offer() {
+  const l = few.two ? offerTwo() : offerThree();
+  // never one card alone: that would be no choice. What is missing is filled with something that works once
+  if (l.filter(Boolean).length < 2) for (const k of ['soup', 'salvo']) if (l.filter(Boolean).length < 2) l[l.indexOf(null)] = k;
+  return l;
+}
+function offerThree() {
   return KINDS.map((kind) => {
     if (kind === 'weapon' && vowed('bare')) return (table[kind] = null);
     const wish = wishes(kind),
@@ -148,19 +262,27 @@ function offer() {
 }
 // "Other cards": the next one of every kind
 function passAll() {
-  for (const kind of KINDS) passed[kind] = 9;
+  for (const kind in passed) passed[kind] = 9;
 }
 // the player has chosen k. Returns the pairs that this completes, as rows of COMBO
 function takeUp(k) {
-  const kind = kindOf(k);
-  for (const q of KINDS) if (q !== kind) passed[q]++;
-  table[kind] = null;
-  passed[kind] = 0;
+  if (EXTRA[k]) {
+    EXTRA[k].now();
+    nameIt(EXTRA[k].name);
+    return [];
+  }
+  const mine = few.two ? (table.up === k ? 'up' : 'new') : kindOf(k);
+  // two new things lay there: the other one makes way for something he has not seen yet
+  if (few.two && !stepOf(k) && !stepOf(table.up) && !stepOf(table.new)) for (const q of [table.up, table.new]) if (q && q !== k) away[q] = level + AWAY;
+  for (const q in passed) if (q !== mine) passed[q]++;
+  table[mine] = null;
+  passed[mine] = 0;
+  for (const q of [...allMine(), k]) if (!few.took.includes(q)) few.took.push(q);
   lv[k] = stepOf(k) + 1;
   gainMe(k); // weapons/weapons.js
   emit('chose', k);
   debut(k); // weapons/debut.js: it shows itself at once
-  return joinPairs();
+  return joinPairs(!few.at); // in the very first night a pair works, but nothing is said about it
 }
 function joinPairs(quiet) {
   const made = COMBO.filter((c) => !has(c[2]) && stepOf(c[0]) > 1 && stepOf(c[1]) > 1);
@@ -172,6 +294,7 @@ function joinPairs(quiet) {
 }
 // everything a card shows. step: 0 to 2, the step it would give, counted from 0
 function cardOf(k) {
+  if (EXTRA[k]) return { key: k, name: EXTRA[k].name, kind: EXTRA[k].good, pig: EXTRA[k].pig, step: 0, steps: [], text: EXTRA[k].text, once: true, good: EXTRA[k].good, goes: null, pair: null };
   const s = min(MOST - 1, stepOf(k)),
     u = UP[k],
     c = pairOf(k);
@@ -183,17 +306,19 @@ function cardOf(k) {
     step: s,
     steps: u.steps,
     text: u.steps[s],
+    good: goodFor(k),
     fresh: !stepOf(k) && justFound(k),
     goes: c ? UP[partner(c, k)].name : null,
     pair: c ? { name: c[2], text: c[3], with: UP[partner(c, k)].name, key: partner(c, k), now: !!wouldPair(k) } : null,
   };
 }
 
-// ───────── what comes along from the start: from the second night on one ring power and one weapon
+// ───────── what comes along from the start: from the second night on one ring power and one weapon, out of those he has carried before
 function bringable() {
-  if (!save.get('sum.nights', 0)) return null;
+  const n = save.get('sum.nights', 0);
+  if (!n) return null;
   const own = Object.keys(maker.first).filter((k) => UP[k]); // a maker's own weapon is his, found or not
-  return Object.fromEntries(['ring', 'weapon'].map((kind) => [kind, Object.keys(UP).filter((k) => kindOf(k) === kind && (known(k) || own.includes(k)))]));
+  return Object.fromEntries(['ring', 'weapon'].map((kind) => [kind, Object.keys(UP).filter((k) => kindOf(k) === kind && ((known(k) && (n > 7 || save.get('had.' + k, 0))) || own.includes(k)))]));
 }
 function lastBrought() {
   const all = bringable();
@@ -218,15 +343,17 @@ function pack() {
 on(
   'reset',
   () => {
-    for (const kind of KINDS) {
+    for (const kind in table) {
       table[kind] = null;
       passed[kind] = 0;
     }
     for (const k in away) delete away[k];
     late = new Set(shut);
+    few.reset();
     for (const k in UP) turnOf[k] = R();
-    // the very first night teaches: the ring power that goes with the rockets, the heart
-    if (!save.get('sum.nights', 0)) turnOf.echo = turnOf.heart = turnOf.blades = -1;
+    // the very first night has its order: what one sees at once comes first. Later the thing that is new tonight does
+    if (!few.at) FIRST.slice(1).forEach((k, i) => (turnOf[k] = i - 9));
+    else if (few.soon.size) for (const k of FIRST.filter((k) => !few.soon.has(k)).slice(5)) if (!save.get('had.' + k, 0)) turnOf[k] -= 1;
   },
   -60,
 );
@@ -262,7 +389,10 @@ let dueFor = 0, // seconds that a choice has been waiting for a calm moment
   owed = 0; // choices that a long fight has held up: they come after it, GAP seconds apart
 // the price melts when a choice is long in coming: after half as long again as planned it costs nothing
 const priceNow = () => need * clamp(3 - (2 * jade.since) / aimFor(level), 0.02, 1);
-const due = () => xp >= priceNow() && jade.since >= (level ? GAP : 11);
+// all he carries is complete and nothing new can come: what is left works only once, so it comes half as often
+const complete = () => allMine().length > 2 && allMine().every((k) => stepOf(k) >= MOST) && !Object.keys(UP).some((k) => mayBeNew(k) && mineOf(kindOf(k)).length < ROOM),
+  gapNow = () => (complete() ? GAP * 2.5 : level ? GAP : 11);
+const due = () => xp >= priceNow() && jade.since >= gapNow();
 const calmNow = () => typeof goodTime !== 'function' || goodTime(); // night/director.js
 // Has his line gone more than half round something, and does he go on with it? Looked at from several places on the line, because it may begin far away
 let lineWas = [0, 0, 0]; // where it ended, and for how long it has not grown
@@ -298,12 +428,11 @@ const giantAsks = () => partedNow() || giants.some((g) => g.heart > 0 || (g.blow
 // a captain fights him, or red ground lies under him
 const inDuel = () => !!dir.captain && (!!dir.captain.duel || dir.captain.mode === 'open' || hypot(dir.captain.x - hero.x, dir.captain.z - hero.z) < 12);
 const onRed = () => dir.wallT > 0 || omens.some((o) => !o.soft && inOmen(o, hero.x, hero.z, 0.8));
-// A choice that is due waits (the gift at the end of the fuse glows) until a whole second has been calm, and no longer than PATIENCE. With a giant it
-// waits for a breath between two of his blows, however long that takes.
-// Never while `giantAsks`, never in the middle of a loop. While an order runs only when nobody is near. And who plays for the
-// first time learns the ring and the strike first, one after the other.
-// Whoever does not want to wait presses E (`askChoice`): that opens it at any moment, also beside a giant
-const learning = () => hasScreen && !botOn && !level && run < 40 && !save.get('seen.strike', false);
+// A choice never opens by itself: it waits, with a sign beside the hero and at the fuse, until the player asks for it (`askChoice`, the key E). That works at
+// any moment, also beside a giant. Nothing is lost by waiting (`owed`). Who plays for the first time learns the ring and the strike first.
+// The test players have no key for it: theirs opens in a calm moment (`mayChoose`): after a whole calm second or PATIENCE, with a giant in a breath between two
+// of his blows, never while `giantAsks` or in the middle of a loop, and while an order runs only when nobody is near
+const learning = () => hasScreen && !botOn && !level && run < 20 && !save.get('seen.strike', false);
 const waits = () => state === 'play' && !yardOn && !pending && hero.alive && dueFor > 0 && !learning(); // the bubble at the fuse stands there
 const alone = () => closest(hero.x, hero.z, 7) < 0;
 // By itself no card covers what one must see: a red sign that touches him, a captain who attacks, a giant that rises, and the moment
@@ -323,11 +452,11 @@ function mayChoose() {
   if (yardOn || !due() || learning() || giantAsks() || halfRound() || mustSee()) return false;
   if (orders.now && !orders.now.done && (calmFor < CALM_SEC || !alone())) return false;
   const giant = giants.some((g) => g.alive);
-  if (giant ? calmFor < CALM_GIANT || goldT < GOLD_OVER : calmFor < CALM_SEC && dueFor < PATIENCE) return false;
+  if (giant ? calmFor < CALM_GIANT || goldT < GOLD_OVER : calmFor < CALM_SEC && dueFor < (level ? PATIENCE : 2)) return false; // the very first comes at once: he has just read that it comes
   return offer().some(Boolean);
 }
 // how far the fuse to the next choice has burnt, 0 to 1: it needs jade and a pause. It only ever goes forward
-const toNext = () => min(clamp(xp / priceNow(), 0, 1), clamp(jade.since / (level ? GAP : 11), 0, 1));
+const toNext = () => min(clamp(xp / priceNow(), 0, 1), clamp(jade.since / gapNow(), 0, 1));
 // time stops, the cards come (pages/cards.js)
 function openChoice() {
   asked = false;

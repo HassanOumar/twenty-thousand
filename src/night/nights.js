@@ -88,6 +88,7 @@ nights.pit.wakes = true;
 
 nights.river = {
   name: 'The Silver River',
+  horde: 0.74, // of the usual number of hunters: this night has other dangers
   giant: 'serpent',
   tough: 1.06,
   bite: 1.08,
@@ -151,6 +152,7 @@ nights.river = {
 };
 nights.town = {
   name: 'The Paper Town',
+  horde: 0.75, // of the usual number of hunters: this night has other dangers
   giant: 'lion',
   tough: 1.14,
   bite: 1,
@@ -221,7 +223,7 @@ nights.wall = {
   tough: 1.22,
   bite: 1.04,
   line: 'Snow falls on your line. Be quick.',
-  over: 'Rose is back. The plum tree flowers.',
+  over: 'Pink is back. The plum tree flowers.',
   has: ['sweeper', 'archer', 'water', 'rider', 'jar', 'shield', 'guard'],
   flow: [
     [0, 25],
@@ -284,9 +286,10 @@ nights.wall = {
 };
 nights.harbour = {
   name: 'The Harbour',
+  horde: 0.6, // of the usual number of hunters: this night has other dangers
   giant: 'wave',
   tough: 1.34,
-  bite: 1,
+  bite: 0.86, // the sea takes enough by itself
   line: 'The tide brings them in.',
   over: 'Blue is back. The sea knows its name.',
   has: ['sweeper', 'archer', 'water', 'rider', 'jar', 'shield', 'guard', 'drummer', 'lantern'],

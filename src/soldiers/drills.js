@@ -56,7 +56,8 @@ function pickSquad(want, n = 40, far = 200) {
     if (s.n < n || place.flooded?.(s.x, s.z)) continue;
     const d = hypot(s.x - hero.x, s.z - hero.z);
     if (d > far) continue;
-    const q = abs(d - want) + R() * 7;
+    // rather from where he is running to than from behind him
+    const q = abs(d - want) + R() * 7 - ((s.x - hero.x) * hero.vx + (s.z - hero.z) * hero.vz) / (d + 0.1);
     if (q < bs) {
       bs = q;
       b = s;
@@ -198,7 +199,7 @@ const DRILL = {
     step(f, dt) {
       const d = toHero(f),
         near0 = f.r * 0.75 + 1.5;
-      advance(f, hero.x, hero.z, (d > 24 ? 5 : d < near0 + 3 ? 2.9 : 2.3) * f.walk, dt);
+      advance(f, hero.x, hero.z, (d > 24 ? 4 : d < near0 + 3 ? 2.3 : 1.85) * f.walk, dt, false); // no step in time: only shields march in step
       if (d < near0) f.close += dt;
       if (f.close > (f.hold || 5) || f.n < f.n0 * 0.4) dissolve(f);
     },
@@ -425,15 +426,49 @@ function onPath(f, s, o) {
   o.a = atan2(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]);
 }
 const spot = { x: 0, z: 0, a: 0 };
+// ── a crowd of the host is no block: every man has a pace of his own. When it moves it pulls out into a stream, the quick ones in front, the slow ones up to
+// TAIL metres behind, and narrower than it stood, so that it stays on its red road; when it stands it closes up again.
+//   f.flow   0 to 1, how much of a stream it is      f.dx, f.dz   where it runs to
+const TAIL = 9.5,
+  // 64 kinds of men: how far one lags behind (few of them far), how he shifts from one foot to the other just now
+  LAG = Array.from({ length: 64 }, (_, k) => Math.pow((k + 0.5) / 64, 2)),
+  swayX = new Float32Array(64),
+  swayZ = new Float32Array(64),
+  // read twice with two different numbers of a man: how far off his place he stands (-1 to 1), and where he looks
+  ASKEW = Float32Array.from({ length: 64 }, (_, k) => (((k * 37 + 11) % 64) + 0.5) / 32 - 1),
+  // the others keep their figure, but not to the inch: so many metres off his place each man may stand
+  RAGGED = { march: 0.8, wedge: 0.8, stream: 0.45, noose: 0.6, jaws: 0.4, mill: 0.35, spiral: 0.35, gate: 0.3, archers: 0.3 };
+function stepFlow(f, dt) {
+  const x = f.x - (f.wasX ?? f.x),
+    z = f.z - (f.wasZ ?? f.z),
+    v = hypot(x, z) / dt,
+    to = f.lock ? 0 : clamp((v - 0.6) / 8, 0, 1);
+  f.wasX = f.x;
+  f.wasZ = f.z;
+  f.flow = (f.flow || 0) + (to - (f.flow || 0)) * (1 - exp(-(to > (f.flow || 0) ? 3 : 1.3) * dt));
+  if (v < 1 || v > 40) return;
+  const k = f.flow < 0.06 ? 1 : 1 - exp(-6 * dt),
+    X = lerp(f.dx || 0, x / (v * dt), k),
+    Z = lerp(f.dz || 0, z / (v * dt), k),
+    l = hypot(X, Z) || 1;
+  f.dx = X / l;
+  f.dz = Z / l;
+}
 function stepDrills(dt) {
+  for (let k = 0; k < 64; k++) {
+    swayX[k] = sin(clk * (0.5 + ((k * 7) % 13) * 0.09) + k * 2.4) * 0.24;
+    swayZ[k] = sin(clk * (0.45 + ((k * 5) % 11) * 0.1) + k * 4.1) * 0.24;
+  }
   for (const f of drills) {
     f.t += dt;
     f.mt += dt;
     if (f.late > 0) f.late = max(0, f.late - dt); // somebody still runs to his place in it
     f.m = 0;
     if (hero.alive || !f.gone) DRILL[f.kind].step(f, dt);
+    if (f.kind === 'host') stepFlow(f, dt);
     f.c = cos(f.a);
     f.s = sin(f.a);
+    f.rag = RAGGED[f.kind] || 0;
   }
   // blocks keep out of each other's way
   for (let a = 0; a < drills.length; a++)
@@ -502,14 +537,41 @@ function stepDrills(dt) {
     if (py[i] > 0.05 || low[i] > 0.3) continue; // in the air or on his back
     let x,
       z,
-      a = f.a;
-    const X = ox[i],
-      Z = oz[i];
+      a = f.a,
+      X = ox[i],
+      Z = oz[i],
+      own = 0, // how far his legs are from the step of the others
+      pace = 6;
+    const me = (sd[i] * 4096) | 0,
+      no = me >> 6, // which of the 64 kinds he is
+      no2 = me & 63;
+    if (f.rag) {
+      X += ASKEW[no] * (f.kind === 'noose' ? 0.06 : f.rag); // there X is an angle
+      Z += ASKEW[no2] * f.rag;
+      own = sd[i] * TAU;
+    }
     switch (f.kind) {
       case 'host':
-        x = f.x + X;
-        z = f.z + Z;
-        a = f.look;
+        if (f.flow > 0.02) {
+          const w = f.flow,
+            along = X * f.dx + Z * f.dz - (i === f.bearer ? 0 : LAG[no] * TAIL * w), // the flag is in front
+            side = (X * f.dz - Z * f.dx) * (1 - 0.3 * w) + swayX[no] * 3 * w;
+          x = f.x + along * f.dx + side * f.dz;
+          z = f.z + along * f.dz - side * f.dx;
+        } else {
+          x = f.x + X;
+          z = f.z + Z;
+        }
+        if (f.lock) a = f.look;
+        else {
+          if (f.phase !== 'kneel') {
+            x += swayX[no];
+            z += swayZ[no];
+          }
+          a = f.look + ASKEW[no2] * 0.45 + swayZ[no];
+          own = sd[i] * TAU * (f.phase === 'stamp' || f.phase === 'wall' ? 0.12 : 1); // only when they stamp they stamp together
+          pace = 4.2 + 1.8 * ASKEW[no2];
+        }
         if (!ty[i]) {
           // spears down, on one knee, or upright
           const to = f.phase === 'stamp' || f.phase === 'run' ? 1 : f.phase === 'kneel' ? -1 : 0;
@@ -587,15 +649,15 @@ function stepDrills(dt) {
       continue;
     }
     const l = sqrt(d) + 0.001,
-      top = (f.gather && f.mt < 0.9 && i !== f.bearer && !f.mode ? 0 : f.top || 6) * max(0, aw[i]) * (fence[cell[i]] ? 0.5 : 1),
-      v = min(top, l * 6) / l;
+      top = (f.top || 6) * max(0, aw[i]) * (fence[cell[i]] ? 0.5 : 1),
+      v = min(top * (0.94 + 0.2 * (1 - LAG[no])), l * pace) / l;
     vx[i] += (dx * v - vx[i]) * pull;
     vz[i] += (dz * v - vz[i]) * pull;
     if (l < 1.6) {
       // in his place: he looks where the block looks and steps when the block steps
       ux[i] += (sin(a) - ux[i]) * turn;
       uz[i] += (cos(a) - uz[i]) * turn;
-      ph[i] = f.ph;
+      ph[i] = f.ph + own;
     }
   }
   for (let k = drills.length; k--;) {

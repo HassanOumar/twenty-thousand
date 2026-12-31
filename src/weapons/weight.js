@@ -1,40 +1,39 @@
-// ───────── weight (docs/FIGHT.md, section 5): the picture holds for a moment, people are thrown and lie there. No shaking, no glare.
-//   weigh(k)                                 the picture holds: 1 a blow that hits, 2 a heavy one, 3 a ring over 100 or the hero is hit, 4 a ring over 400
+// ───────── weight (docs/FIGHT.md, section 5): people are thrown and lie there. No shaking, no glare, and the picture never stands still.
+//   weigh(k)                                 1 a blow that hits, 2 a heavy one, 3 a ring over 100 or the hero is hit: the camera leans in a little. 4 a giant
+//                                            strikes the ground or falls: for a third of a second everything runs slower as well
 //   shoveHero(x, z, metres, seconds, by, dmg)   a heavy blow against the hero: costs him dmg and throws him in the direction (x, z). Call it always, also while he
 //                                            dashes: it asks by itself whether he went right through, cannot be hurt, or loses his hat. True if it hit him.
 //                                            hero.thrown: seconds left in the air, hero.down: seconds left on the ground
 //   knock(i, vx, vz, seconds)                one soldier; duck(i) he only ducks
-// events: weigh { sec } · thrown { x, z, metres, sec, by } · crack b, break b (a ring, weapons/ring.js)
-const weight = { held: 0, back: 0, lean: 0, want: 0 };
+// events: weigh { k } · thrown { x, z, metres, sec, by } · crack b, break b (a ring, weapons/ring.js)
+const weight = { back: 0, lean: 0, want: 0, last: -99 };
 const DOWN = 0.35, // seconds the hero lies on the ground
-  RISING = 1.7; // `low` sinks by this much in a second: tools/army.c has the same number
-on('reset', () => Object.assign(weight, { held: 0, back: 0, want: 0 }));
-const HOLD_FOR = [0, 0.045, 0.08, 0.115, 0.18]; // seconds
+  RISING = 1.7, // `low` sinks by this much in a second: tools/army.c has the same number
+  SLOWER = { sec: 0.32, pace: 0.45, apart: 3 }; // seconds on the clock of the player, how slow it begins, seconds of the night between two of them
+on('reset', () => Object.assign(weight, { back: 0, want: 0, last: -99 }));
+// A picture that stops looks like a computer that cannot follow, however short it is. So even a giant's fall only slows down, and flows on
 function weigh(k) {
-  // never much more than a quarter of the time, or a great fight would stand still
-  const sec = min(HOLD_FOR[clamp(k | 0, 0, 4)], 0.36 - weight.held);
-  if (state !== 'play' || sec < 0.02 || sec <= stop) return;
-  weight.held += sec - max(0, stop);
-  stop = sec;
-  if (sec > 0.15) weight.back = 0.25; // after a great one the world comes back slowly
-  weight.want = max(weight.want, min(1, 0.4 + sec * 4));
-  emit('weigh', { sec });
+  if (state !== 'play' || k < 1) return;
+  if (k > 3 && run - weight.last > SLOWER.apart) {
+    weight.last = run;
+    weight.back = SLOWER.sec;
+  }
+  if (k > 2) weight.want = max(weight.want, k > 3 ? 1 : 0.6);
+  emit('weigh', { k });
 }
 on(
   'step',
   (dt) => {
-    weight.held = max(0, weight.held - dt * 0.28);
-    if (weight.back > 0 && state === 'play') {
-      slow = min(slow, lerp(1, 0.3, weight.back / 0.25));
-      weight.back -= dt / slow;
-    }
+    if (!(weight.back > 0) || state !== 'play') return;
+    slow = min(slow, lerp(1, SLOWER.pace, weight.back / SLOWER.sec));
+    weight.back -= dt / slow;
   },
   7,
 );
-// The camera comes a little closer while the picture holds, and goes back softly. Called for every picture (look/draw.js)
+// The camera comes a little closer and goes back softly. Called for every picture (look/draw.js)
 function leanIn(dt) {
   weight.lean += (weight.want - weight.lean) * (1 - exp(-dt * 20));
-  if (stop <= 0) weight.want *= exp(-dt * 6);
+  weight.want *= exp(-dt * 6);
   return 1 - 0.03 * weight.lean;
 }
 

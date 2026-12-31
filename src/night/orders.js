@@ -1,11 +1,13 @@
-// ───────── the Emperor's orders (docs/FIGHT.md, section 3): every 45 to 60 seconds something begins that the player can stop, or let happen
+// ───────── the Emperor's orders (docs/FIGHT.md, section 3): every 60 to 80 seconds something begins that the player can stop, or let happen
+// Somebody's first night has none. From the second one on they come one kind after the other, alone, in a calm moment (`YOUNG`)
 //   orders.now      the running one or null: { id, x, z, r, t (seconds left), sec, done: 0 runs, 1 stopped, -1 carried out, name, line, at, kind, wait }
+//   orders.easy     one of the first nights of a life
 //   orders.kept     how many were carried out tonight (the last giant wears a plate for each), orders.stopped: how many the player has stopped
 //   event order     with that object, when it is given and once more when it is over
 //   giveOrder(id)   'wake' (a drum), 'colours' (a cart), 'circle', or the place's own one
 // A place offers its things in `places.<id>.orders = { drum, cart, <own> }`, each { sec, can(), start(o), tick(o, dt), end(o, stopped), name, line }:
 // start() fills o.x, o.z, o.r; the thing sets o.stopped, or o.carried if it is through before the time is over; end() changes the place.
-const orders = { now: null, kept: 0, stopped: 0, next: 0, bag: [], thing: null, guards: [] };
+const orders = { now: null, kept: 0, stopped: 0, next: 0, bag: [], thing: null, guards: [], easy: false, given: 0 };
 const PARTOF = { wake: 'drum', colours: 'cart' };
 const thingOf = (id) => place.orders?.[PARTOF[id] || id] || ANYPLACE[id];
 // what a place that has nothing of its own offers
@@ -185,10 +187,22 @@ const OUTCOME = {
     if (stopped) xp += max(0, priceNow() - xp); // a choice, for nothing
   },
 };
-// The drum has woken them: from its side of the field they get up and storm at him, and the blocks beside it have their flags half full already
+// The drum has woken them: the sleepers round it get up, one block after the other. With hardly anybody left there, that whole side of the field gets up and
+// storms at him instead. The blocks that are awake beside it have their flags half full already
 function fromThere(o) {
-  const [x, z] = toSide(o.x, o.z);
-  theWall({ n: 900, to: [-x, -z] });
+  const [x, z] = toSide(o.x, o.z),
+    beside = squads.filter((s) => s.n > 40 && hypot(s.x - o.x, s.z - o.z) < 26).sort((a, b) => hypot(a.x - o.x, a.z - o.z) - hypot(b.x - o.x, b.z - o.z));
+  if (beside.length > 1)
+    beside.slice(0, 4).forEach((s, k) =>
+      setT('woken' + k, 0.15 + 0.4 * k, () => {
+        if (state !== 'play') return;
+        const who = sleepersOf(s);
+        s.n = 0;
+        for (const i of who) vy[i] = 3 + R();
+        if (who.length > 20) hostOf(who);
+      }),
+    );
+  else theWall({ n: 900, to: [-x, -z] });
   hosts()
     .filter((f) => f.mode === 1 && !f.fill && !f.wave && f.n > 50)
     .sort((a, b) => hypot(a.x - o.x, a.z - o.z) - hypot(b.x - o.x, b.z - o.z))
@@ -212,6 +226,7 @@ function giveOrder(id) {
   if (T.start(o) === false) return null;
   o.t = o.wait = o.sec;
   orders.now = o;
+  orders.given++;
   orders.thing = T;
   if (id !== 'circle') guardIt(o);
   setT('order2', 4 + R() * 4, () => state === 'play' && second(o));
@@ -222,7 +237,7 @@ function giveOrder(id) {
 function guardIt(o) {
   orders.guards = [];
   orders.lungeT = 1;
-  const n = min(13, 6 + floor(run / 50)),
+  const n = orders.easy ? 4 : min(13, 6 + floor(run / 50)),
     a = atan2(hero.x - o.x, hero.z - o.z);
   for (let k = 0; k < n; k++) {
     // two rows: the first shoulder to shoulder, the second in its gaps
@@ -281,10 +296,9 @@ function stepGuards(o, dt) {
     vz[i] += ((dz / l) * v - vz[i]) * min(1, dt * 10);
   }
 }
-// From the middle of the night on something else comes at the same time, so that one has to choose
+// From the middle of a later night on something else comes at the same time, so that one has to choose. Nobody who also wants to be found: there is only one mark
 function second(o) {
-  if (run < 150 || orders.now !== o || dir.backT > 0 || dir.mercy >= 0.5) return;
-  if (!dir.captain && run > dir.captainT - 25 && callCaptain()) return;
+  if (orders.easy || run < 150 || orders.now !== o || dir.backT > 0 || dir.mercy >= 0.5) return;
   if (comes(8) && R() < 0.5) return SCENE.riders({ n: 1 });
   const f = nextFlag(hosts());
   if (!f) return;
@@ -297,7 +311,7 @@ function endOrder(o, stopped) {
   o.at = stopped ? 'stopped' : 'done';
   orders.now = null;
   orders[stopped ? 'stopped' : 'kept']++;
-  orders.next = run + (lerp(20, 12, dir.press) + R() * 6) * (1 - 0.35 * dir.keen);
+  orders.next = run + (lerp(40, 28, dir.press) + R() * 8) * (1 - 0.35 * dir.keen);
   orders.thing.end?.(o, stopped);
   OUTCOME[o.id]?.(o, stopped);
   // the guards have nothing to guard any more
@@ -331,8 +345,14 @@ on('ringblast', (b) => {
   struck.push(f);
 }
 on('dash', () => (orders.dashed = 1));
-on('reset', () => Object.assign(orders, { now: null, thing: null, guards: [], kept: 0, stopped: 0, bag: [], next: 48 }));
+on('reset', () => Object.assign(orders, { now: null, thing: null, guards: [], kept: 0, stopped: 0, bag: [], next: 48, given: 0 }));
 on('travelled', () => Object.assign(orders, { now: null, thing: null, guards: [], next: run + 30 }));
+// the first nights of a life, by their number: so many orders at most. After them there are more, and every place has its own as well
+const YOUNG = { 0: 0, 1: 0, 2: 2, 3: 3, 4: 3 },
+  LEARN = ['wake', 'colours', 'circle']; // the kinds in the order in which he meets them
+// nothing else wants something from him: no giant, no captain, no choice that waits, no side that runs, nothing red under him, nothing that he has to find
+// (the horde never leaves him alone: whoever has waited long enough for his first order gets it all the same)
+const quiet = () => !giants.some((g) => g.alive) && !dir.captain && !due() && !onRed() && !shrineLead() && !hero.hat && (calmNow() || (!orders.given && run > 58));
 function stepOrders(dt) {
   const o = orders.now;
   if (o) {
@@ -347,16 +367,23 @@ function stepOrders(dt) {
     if (o.stopped || o.carried || o.t <= 0) endOrder(o, !!o.stopped);
     return;
   }
-  // somebody's very first night: first the ring, the strike and the choice, and no order while he hardly stands
-  if (!botOn && save.get('sum.nights', 0) < 2 && (run < 75 || hero.hp < hero.max * 0.4)) return;
-  // and in the first three nights a giant is enough at one time
-  if (!botOn && save.get('sum.nights', 0) < 4 && giants.some((g) => g.alive)) return;
+  const most = botOn ? undefined : YOUNG[save.get('sum.nights', 0)]; // this night is counted already
+  orders.easy = most !== undefined;
+  if (orders.easy && (orders.given >= most || hero.hp < hero.max / 2 || !quiet())) return;
   if (tick % 30 || run < orders.next || hero.hat?.by >= 0 || dir.backT > 0 || dir.main || dir.lead || arenaNow() || inBlows() || still() || !mayCome('order')) return;
   if (!orders.bag.length) {
-    const own = Object.keys(place.orders || {}).filter((k) => k !== 'drum' && k !== 'cart');
-    orders.bag = ['wake', 'colours', 'circle', ...own].filter(thingOf).sort(() => R() - 0.5);
+    const own = Object.keys(place.orders || {}).filter((k) => k !== 'drum' && k !== 'cart'),
+      met = (k) => save.get('told.order-' + k, 0),
+      fresh = LEARN.filter((k) => !met(k));
+    orders.bag = (orders.easy ? LEARN.filter(met) : [...LEARN, ...own]).filter(thingOf).sort(() => R() - 0.5);
+    // One new kind in a night, and it comes first. If there is no good place for it, the next one may come 15 s later
+    if (orders.easy && !orders.given) orders.bag = fresh.filter((k, i) => run > 45 + 15 * i).concat(orders.bag);
   }
-  if (!giveOrder(orders.bag.shift())) orders.next = run + 4;
+  if (!orders.easy) return void (giveOrder(orders.bag.shift()) || (orders.next = run + 4));
+  // calm moments are rare: everything that is possible is tried at once
+  const given = orders.bag.some((k) => giveOrder(k));
+  orders.bag = [];
+  if (!given) orders.next = run + 1;
 }
 
 // ── what the plain ones look like: a drum on four legs, a cart with a pot of colour. The places build better ones

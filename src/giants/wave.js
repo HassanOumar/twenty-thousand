@@ -2,6 +2,26 @@
 // Red stripes show where it will run; between them are the gaps where one stands safe. When it has run out it turns round and comes back. It
 // throws foam, and later its water shoots up out of the ground under the hero. Then it lies there flat and tired: a ring round the piece next to
 // him, and that piece stands up alone with the lamp in it (giants/fight.js). Every phase tears a hole into it, and the hole stays.
+// what is painted on it (giants/giant-ink.js): X = metres to the side of its middle, h = how high on the water. Dark at the bottom, green like glass where the
+// light falls through it, foam where it breaks. The lines of foam run ACROSS all columns, or it would be a striped carpet; two of them roll up: its eyes
+const SEAEYE = [5.4, 7.2];
+const seaPaint = (X, h, c) => {
+  const a = abs(X) - SEAEYE[0],
+    b = h - SEAEYE[1],
+    r = hypot(a, b);
+  let v = dyed(dyed(HUES.sea, HUES.blue, soft(0, 5.5, h)), HUES.glass, soft(5, 12.5, h));
+  const swell = h - 1.1 * sin(X * 0.42) - 0.5 * sin(X * 0.9 + 1);
+  // lines of foam, thick and thin and broken, closer together towards the top
+  for (const [at, w] of [[1.6, 0.32], [4.2, 0.4], [6.6, 0.3], [8.7, 0.42], [10.4, 0.34]]) {
+    if (c > 0 && (at === 6.6 || at === 8.7)) continue; // room for its eyes
+    v = dyed(v, HUES.foam, lick(swell - at, w * (0.75 + 0.7 * sin(X * 0.62 + at * 2)), 0.16) * 0.9);
+  }
+  if (c > 0 && r < 2.7) {
+    const turn = r - 0.42 * (atan2(b, a) + PI); // a curl that winds inwards
+    v = dyed(HUES.sea, HUES.foam, max(lick((((turn / 1.32) % 1) + 1) % 1 - 0.5, 0.24, 0.1), lick(r, 0.4, 0.1)));
+  }
+  return v;
+};
 const SEA = 11, // columns, each has three bones: the back, the face, the lip that curls over
   SEAW = 3.1; // metres from one to the next
 giantKinds.wave = {
@@ -130,6 +150,7 @@ giantKinds.wave = {
       sk = (l) => l.map((k) => [k[0], k[1] * S, k[2] * S]),
       w = (SEAW / 2) * 1.12;
     for (let k = 0; k < SEA; k++) {
+      const X = (k - (SEA - 1) / 2) * SEAW;
       const part = 0; // one sheet of water, only the foam stands out from it
       b[k * 3] = {
         len: 6 * S,
@@ -137,7 +158,7 @@ giantKinds.wave = {
         part,
         tilt: 0.3,
         tone: (t, s, c) => (abs(s) > 0.8 ? 1 : 0.5),
-        dye: DYE.BLUE,
+        paint: (q) => seaPaint(X + q.x, q.y, -1),
         skin: sk([
           [0, w, 0.5],
           [0.5, w, 1.4],
@@ -151,7 +172,7 @@ giantKinds.wave = {
         tilt: 0.25,
         // long strokes run up the face
         tone: (t, s) => (sin(s * 7 + k) > 0.2 ? 1 : 0.5),
-        dye: (t, s) => (sin(s * 7 + k) > 0.55 ? DYE.PAPER : sin(s * 7 + k) > -0.1 ? DYE.JADE : DYE.BLUE),
+        paint: (q) => seaPaint(X + q.x, 6 + q.y, q.c),
         skin: sk([
           [0, w, 1.6],
           [0.6, w, 1.25],
@@ -165,8 +186,8 @@ giantKinds.wave = {
         part: part + 1,
         tilt: 0.8,
         tone: (t, s) => (t > 0.3 || abs(s) < 0.45 ? -1 : 0),
-        // the strokes of the face run on into the lip; only its claws are foam
-        dye: (t, s) => (t > (k % 2 ? 0.3 : 0.5) ? DYE.PAPER : sin(s * 7 + k) > 0.55 ? DYE.PAPER : sin(s * 7 + k) > -0.1 ? DYE.JADE : DYE.BLUE),
+        // the lip: glass that breaks into claws of foam
+        paint: (q) => dyed(HUES.glass, HUES.foam, soft(0.12, 0.3, q.t + 0.1 * sin((X + q.x) * 1.7))),
         dense: 1.3,
         skin: sk([
           [0, w, 1],
@@ -400,17 +421,19 @@ giantKinds.wave = {
         lag = -(u * u) * 0.09 * S + 0.6 * S * sin(g.t * 1.7 + k),
         H = g.high[k],
         low = clamp(1 - H / (6 * S), 0, 1),
-        at = (f, y) => [g.x + Q[0] * u * SEAW * S + F[0] * (f * S + lag), y, g.z + Q[2] * u * SEAW * S + F[2] * (f * S + lag)],
+        // next to a gap it leans towards the higher side, a slope of water and not a tower
+        lean = clamp(((g.high[min(SEA - 1, k + 1)] - g.high[max(0, k - 1)]) / (9 * S)) * g.flip, -0.75, 0.75) * SEAW * min(1, H / (6 * S)),
+        at = (f, y, e = 0) => [g.x + Q[0] * (u * SEAW + e * lean) * S + F[0] * (f * S + lag), y, g.z + Q[2] * (u * SEAW + e * lean) * S + F[2] * (f * S + lag)],
         // where one can stand safe the water draws back behind the line, or it would lie there like a tongue
         open = g.mode === 'roll' && g.gaps.includes(k) ? low * 5 : 0,
         foot = at(-6.5, 0.2),
-        mid = at(-2.2 - low * 0.8 - open * 0.55, max(0.5 * S, H * 0.5)),
-        top = at(0.7 + low * 1.8 + 0.7 * g.curl - open, max(0.5 * S, H)),
+        mid = at(-2.2 - low * 0.8 - open * 0.55, max(0.5 * S, H * 0.5), 0.35),
+        top = at(0.7 + low * 1.8 + 0.7 * g.curl - open, max(0.5 * S, H), 1),
         a = -0.5 + g.curl * 1.25; // where the lip points: up and forward … down
       setBone(g, k * 3, foot, mid, F);
       setBone(g, k * 3 + 1, mid, top, F);
       const l = (1 - low) * (2.6 + 2.4 * (k % 2)) + 2 * low, // the lip ends in claws of foam
-        lip = at(0.7 + low * 1.8 + 0.7 * g.curl - open + cos(a) * l, max(0.3 * S, H - sin(a) * l * S));
+        lip = at(0.7 + low * 1.8 + 0.7 * g.curl - open + cos(a) * l, max(0.3 * S, H - sin(a) * l * S), 1.25);
       setBone(g, k * 3 + 2, top, lip, [F[0] * sin(a), cos(a), F[2] * sin(a)]);
     }
   },

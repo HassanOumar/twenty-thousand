@@ -30,15 +30,16 @@ if (hasScreen) {
     make(o) {
       if (o?.from) this.from = o.from;
       const l = [{ name: 'way', title: 'The way down' }, ...taleList().filter((q) => q.seen)];
-      pages.leaf.innerHTML = `<h2>${paper.word('The story so far', Math.round(clamp(innerHeight * 0.066, 32, 84)), { seed: 6 })}</h2>
+      pages.leaf.innerHTML = `<h2>${paper.title('The story so far', Math.round(clamp(phone.h * 0.066, 32, 84)), { seed: 6 })}</h2>
 <div class="tell"><canvas class="big"></canvas><h3></h3></div>
-<div class="shots">${l.map((q) => `<button class="go shot" data-do="scene" data-name="${q.name}" data-title="${q.title}" aria-label="${q.title}"><canvas></canvas></button>`).join('')}</div>
+<div class="shots rolls">${l.map((q) => `<button class="go shot" data-do="scene" data-name="${q.name}" data-title="${q.title}" aria-label="${q.title}"><canvas></canvas></button>`).join('')}</div>
 <nav class="turn"><button class="go" data-do="all">Show it all</button><button class="go first" data-do="back">Back</button></nav>`;
       this.todo = [...pages.leaf.querySelectorAll('.shot')];
       const at = pages.leaf.querySelector(`.shot[data-name="${o?.at || 'way'}"]`) || this.todo[0];
       this.seen(at);
       if (o?.at) pages.focus(at);
     },
+    now: () => ({ at: pages.leaf.querySelector('.big')?.dataset.n }),
     leave() {
       this.todo = [];
       stills.clear();
@@ -65,7 +66,7 @@ if (hasScreen) {
       c.height = p.height;
       c.getContext('2d').drawImage(p, 0, 0);
       const h = pages.leaf.querySelector('.tell h3');
-      h.innerHTML = paper.word(b.dataset.title, Math.round(clamp(innerHeight * 0.046, 22, 60)), { seed: 4 });
+      h.innerHTML = paper.title(b.dataset.title, Math.round(clamp(phone.h * 0.046, 22, 60)), { seed: 4 });
       paper.wordsIn(h);
     },
     back() {
@@ -79,8 +80,7 @@ if (hasScreen) {
       scene(b) {
         const n = b.dataset.name;
         if (n === 'way') return;
-        pages.close();
-        stage.play(n, () => pages.open('story', { at: n }));
+        artTale(n, () => pages.open('story', { at: n }));
       },
       // one after the other; whoever holds the key or presses Escape comes back here
       all() {
@@ -89,7 +89,11 @@ if (hasScreen) {
         const next = () => {
           const q = !stage.quit && l[k++];
           if (q) stage.play(q.name, next);
-          else pages.open('story', { at: l[max(0, k - 2)]?.name });
+          else {
+            pages.root.classList.add('still'); // the page is there at once, and the title behind it is not seen
+            pages.open('story', { at: l[max(0, k - 2)]?.name });
+            setTimeout(() => pages.root.classList.remove('still'), 120);
+          }
         };
         if (!l.length) return;
         pages.close();

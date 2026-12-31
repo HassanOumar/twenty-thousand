@@ -178,6 +178,7 @@ function stageEdge() {
         // prettier-ignore
         const X = g * (H + d + w * 0.5),
           Z = z + d * 0.35 + (q() - 0.5) * 2;
+        if (GROTTO.river.pillars.some(([x, z, r]) => abs(z - Z) < r * 1.7 && x * g > 0)) continue; // a pillar of the cave stands there
         if (silver.streams.every((r) => r.pts.every((p) => abs(p[1] - Z) > r.w + 1.5 || abs(p[0]) < H - 4 || p[0] * g < 0))) put(X, Z, w * (0.9 + 0.2 * q()), h * (0.8 + 0.4 * q()), { more: d < 5 ? 1 : 0, lean: 0.12, tree: d < 5 ? 2 : 1, tower: d < 5 && q() < 0.2 }); // prettier-ignore
       }
   for (let x = -H; x <= H; x += 6) {

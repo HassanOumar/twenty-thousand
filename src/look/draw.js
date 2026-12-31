@@ -1,6 +1,6 @@
 // ───────── one picture
 let nightK = 0;
-const cam = { x: 0, z: 0, D: 86, p: 0.6, yaw: 0, ux: 0, uz: 0, k: 1 };
+const cam = { x: 0, y: 0, z: 0, D: 86, p: 0.6, yaw: 0, ux: 0, uz: 0, k: 1 };
 let VP,
   eye,
   visible = 0,
@@ -18,56 +18,63 @@ on('step', () => {
 // `camLead(cam, dt)` may change where the camera is going to look from (cam.y lifts the point it looks at).
 let curtain = null,
   camLead = null;
-// The middle of the picture stays away from the edge of the place; what the hero gains on it there, he may not lose at the lower edge of the picture.
-// (tx, tz): where it would go, (hx, hz): where he is. The answer is in stayInside.x and .z
-function stayInside(tx, tz, hx, hz) {
-  const mx = max(10, HALF + 7 - 0.5 * cam.D),
-    mz = max(8, HALF + 8 - 0.42 * cam.D),
-    x = clamp(tx, -mx, mx),
-    z = clamp(tz, -mz, mz),
-    low = max(0.2 * cam.D, 0.42 * cam.D - 8);
-  inFrame(hx - x, hz - z);
-  turned(0, cam.yaw ? max(0, inFrame.z - low) : 0);
-  stayInside.x = x + turned.x;
-  stayInside.z = z + turned.z;
+// The middle of the picture stays away from the edge of the place, for a view from D metres away. The answer is in stayInside.x and .z
+function stayInside(tx, tz, D = cam.D) {
+  const mx = max(10, HALF + 7 - 0.5 * D),
+    mz = max(8, HALF + 8 - 0.42 * D);
+  stayInside.x = clamp(tx, -mx, mx);
+  stayInside.z = clamp(tz, -mz, mz);
 }
-let turnWas = 0, // how far the view was turned and lifted by itself in the last picture (look/turn.js)
-  liftWas = 0;
+// How steeply one looks down in the fight (radians; 1.57 is straight down). Whatever asks for a flatter view, together it is never more than `flat`.
+// side: a scene may leave the view turned by so much, and it glides home; from more than that it is there at once, the world is never seen whirling round.
+// turn, away, near: the most in a second, how far it tips and how much of its distance it goes away or comes near.
+const VIEW = { steep: 0.98, flat: 0.26, won: 0.22, side: 0.6, turn: 0.4, away: 0.6, near: 1.2 };
+const viewTilt = () => (opt('calm') ? 0 : min(VIEW.flat, giantTilt + camTip + TRIUMPH.tip * triumph.lift)); // a giant near by, a wave or the snow, a giant has fallen (giants/triumph.js)
+// What the fight asks for now, from nothing but how things stand: this is where the camera rests. A scene that is over comes back to it too (places/lookout.js)
+function restView(hx = hero.x, hz = hero.z) {
+  // the night is won: up, calmly, until the whole battle lies below as what it left on the ground (soldiers/remains.js)
+  const q = min(1, winT / 3.6),
+    over = winT >= 0 && !lastNight() ? q * q * (3 - 2 * q) : 0,
+    boss = events.boss && winT < 0,
+    free = opt('calm') ? 0 : 1, // a calm camera only goes along with him, and far enough away for a giant: no ring and no sight moves it
+    D = max(32 + min(1, level / 20) * 16 + (boss ? 14 : 0) + (winT >= 0 ? 26 + 34 * over : 0) + lift * 16 * free, wishD) * zoom * phone.far;
+  stayInside(hx + cam.ux, hz + cam.uz - D * 0.035, D);
+  // towards a giant (giants/bodies.js), or towards what he shall see (places/scenery-statue.js), which goes before
+  const k = 1 - alsoSee.k * free;
+  return { x: stayInside.x + giantLean.x * k + alsoSee.x * free, z: stayInside.z + giantLean.z * k + alsoSee.z * free, D, p: VIEW.steep - viewTilt() + VIEW.won * over, yaw: 0 };
+}
+// where the picture of the title looks: the hero stands at the right of the name, on a phone held upright below it
+const beside = () => (phone.up ? [0, -15] : [-15, 0]);
+// `rest` glides to where the camera shall be, and `cam` is what one sees. `shown` is what camera() itself wrote into `cam` last: only when a scene, a page or the
+// beginning of a night has written something else does `rest` begin from there.
+const rest = { x: 0, z: 0, D: 86, p: 0.6, yaw: 0 },
+  shown = { ...rest };
+on('reset', () => state === 'play' && Object.assign(cam, { y: 0, p: VIEW.steep, yaw: 0 })); // a night never begins with the view of what was before it
 function camera(dt, al) {
   const h = hero,
-    hx = lerp(h.px, h.x, al),
-    hz = lerp(h.pz, h.z, al);
-  const title = state === 'title',
-    boss = events.boss && winT < 0,
-    // the night is won: up, calmly, until the whole battle lies below as what it left on the ground (soldiers/remains.js)
-    over = winT >= 0 && !lastNight() ? min(1, winT / 3.6) ** 2 * (3 - 2 * min(1, winT / 3.6)) : 0;
-  let D = title ? 44 : max(32 + min(1, level / 20) * 16 + (boss ? 14 : 0) + (winT >= 0 ? 26 + 34 * over : 0) + lift * 16, wishD) * zoom,
-    p = title ? 0.72 : 0.98 - giantTilt - camTip - TRIUMPH.tip * triumph.lift + 0.22 * over, // the last but one: a giant has fallen (giants/triumph.js)
-    yaw = title ? 0.35 * sin(drawT * 0.09) + 0.12 : 0;
-  const k = 1 - exp(-dt * (title ? 1.4 : lift > 0.05 ? 5 : 1.9));
-  cam.D += (D - cam.D) * k;
-  // what it turns by itself is already smooth and comes on top; only the rest of a scene or of the title is eased away
-  turnView(dt);
-  const p0 = cam.p - liftWas,
-    yaw0 = cam.yaw - turnWas;
-  cam.p = p0 + (p - p0) * k + (liftWas = turn.up);
-  cam.yaw = yaw0 + (yaw - yaw0) * min(1, k * 1.3) + (turnWas = turn.yaw);
-  const lx = title ? -15 : h.vx * 0.28,
-    lz = title ? 0 : h.vz * 0.24;
-  const k2 = 1 - exp(-dt * (title ? 1.5 : 7)),
+    title = state === 'title',
+    [bx, bz] = beside(),
     k3 = 1 - exp(-dt * 2.6);
-  cam.ux += (lx - cam.ux) * k3;
-  cam.uz += (lz - cam.uz) * k3;
-  let tx = hx + cam.ux,
-    tz = hz + cam.uz;
-  if (!title) {
-    turned(0, -cam.D * 0.035);
-    stayInside(tx + turned.x, tz + turned.z, hx, hz);
-    tx = stayInside.x;
-    tz = stayInside.z;
-  }
-  cam.x += (tx - cam.x) * k2;
-  cam.z += (tz - cam.z) * k2;
+  for (const n in rest) if (cam[n] !== shown[n]) rest[n] = cam[n];
+  rest.yaw = ((((rest.yaw + PI) % TAU) + TAU) % TAU) - PI; // the short way home, however often a page has turned it round
+  if (!title && !camLead) rest.yaw = clamp(rest.yaw, -VIEW.side, VIEW.side);
+  rest.p = clamp(rest.p, 0.1, 1.35);
+  cam.ux += ((title ? bx : h.vx * 0.28) - cam.ux) * k3;
+  cam.uz += ((title ? bz : h.vz * 0.24) - cam.uz) * k3;
+  const hx = lerp(h.px, h.x, al),
+    hz = lerp(h.pz, h.z, al),
+    to = title ? { x: hx + cam.ux, z: hz + cam.uz, D: 44 * phone.far, p: 0.72, yaw: 0.35 * sin(drawT * 0.09) + 0.12 } : restView(hx, hz),
+    k = 1 - exp(-dt * (title ? 1.4 : lift > 0.05 ? 5 : 1.9)),
+    k2 = 1 - exp(-dt * (title ? 1.5 : 7)),
+    most = VIEW.turn * dt;
+  rest.x += (to.x - rest.x) * k2;
+  rest.z += (to.z - rest.z) * k2;
+  // after a ring it goes up at once (time runs slower then), otherwise never in a rush
+  rest.D += clamp((to.D - rest.D) * k, -VIEW.near * rest.D * dt, (lift > 0.05 ? 3 : VIEW.away) * rest.D * dt);
+  rest.p += clamp((to.p - rest.p) * k, -most, most);
+  rest.yaw += (to.yaw - rest.yaw) * min(1, k * 1.3);
+  Object.assign(cam, rest);
+  Object.assign(shown, rest);
   if (camLead) camLead(cam, dt);
   const s = min(shake, 1) ** 2 * 0.16 * (cam.D / 60), // calm: the player must always see what happens
     q = drawT * 17;
@@ -81,7 +88,7 @@ function camera(dt, al) {
   const v = look(eye, [X, Y, Z], [0, 1, 0]);
   cam.v = v;
   cam.f = norm([X - eye[0], Y - eye[1], Z - eye[2]]);
-  VP = mul(persp(0.62, W / H, cam.D * 0.2, cam.D * 3.4), v);
+  VP = mul(persp(0.62, W / H, cam.D * 0.2, max(cam.D * 3.4, cam.p < 0.9 ? 340 : 0)), v); // who looks from low down sees the rock behind the place (places/cave.js)
   // where the mouse points on the ground
   const f = Math.tan(0.31),
     mxn = (((mouse.x / innerWidth) * 2 - 1) * f * W) / H,
@@ -107,17 +114,18 @@ const low = col(F('low')), // 1 = thrown on his back, falls to 0 while he gets u
   pace = col(F('pace')); // how much his legs move, smoothed
 // How high a man stands in the picture, in points, when he changes to the next simpler shape; and how many soldiers may have the better ones (round the hero
 // the best), whatever their size: a graphics chip in a laptop draws about 2.5 million triangles in 10 ms, and a near one has 800 of them.
-const detail = { far: 50, tiny: 24, nearMen: 450, farMen: 4500 };
+const detail = { far: 50, tiny: 24, nearMen: 120, farMen: 1800 };
 function musterArmy(back, dt) {
   const A = iArmy.d,
-    tall = (1.7 * H) / (2 * Math.tan(0.31));
+    tall = (1.7 * H) / (2 * Math.tan(0.31)),
+    title = state === 'title' && !pages.at; // ten thousand of them, all small: half the cost of the whole picture, and nobody sees it
   vp.set(VP);
   for (let t = 0; t < KIND.length; t++) {
     const f = figures[t];
     sizes[t] = KIND[t].size;
     shapeOf[t] = (f ? t : 0) + ((f || figures[0]).tiny ? 16 : 0);
   }
-  const n = (army ? army.see : slowSee)(nA, back, dt, cam.D * 3.4, tall / detail.far, detail.nearMen, tall / detail.tiny, detail.farMen);
+  const n = (army ? army.see : slowSee)(nA, back, dt, cam.D * 3.4, tall / detail.far, title ? 80 : detail.nearMen, tall / detail.tiny, title ? 300 : detail.farMen);
   for (let k = 0; k < lamps[255]; k++) {
     const o = lamps[k] * 16,
       f = A[o + 11] * (1.9 + 0.35 * sin(clk * 9 + (A[o + 10] % 1) * 50));
@@ -128,24 +136,43 @@ function musterArmy(back, dt) {
   iArmy.send();
   return n;
 }
-// Draws all groups with pAct and the values C. Without C: with the shader in use and one step simpler for everybody (shadows).
-function drawArmy(C) {
+const ALL_GROUPS = Array.from({ length: 48 }, (_, g) => g),
+  SPEARMEN = [0, 1, 2],
+  CAPTAIN = [33, 34, 35], // kind 11
+  OTHERS = ALL_GROUPS.filter((g) => !SPEARMEN.includes(g) && !CAPTAIN.includes(g)),
+  NEAR_ONES = OTHERS.filter((g) => g % 3 === 0),
+  FAR_ONES = OTHERS.filter((g) => g % 3);
+// Draws all groups with the values C. `shade`: only their shadows, everybody one step simpler. Spearmen, the first three groups, have programs of their own.
+function drawArmy(C, shade) {
   const group = (g, k) => {
     const f = figures[(g / 3) | 0];
     if (groupN[g]) (k > 1 ? f.tiny || f.far : k ? f.far : f.near).draw(groupN[g], groupAt[g]);
   };
-  if (!C) {
-    for (let g = 0; g < 48; g++) group(g, (g % 3) + 1);
+  const paint = (program, l, step = 0) => {
+    if (!l.some((g) => groupN[g])) return;
+    program.use(C);
+    for (const g of l) group(g, (g % 3) + step);
+  };
+  if (shade) {
+    paint(pSpearS, SPEARMEN, 1);
+    paint(pCrowdS, OTHERS, 1);
+    paint(pActS, CAPTAIN, 1);
     return;
   }
   // the full paint only for those with all details: the triangles of the others are so small that one colour per corner looks the same at half the cost
-  pCrowd.use(C);
-  const captain = 33; // kind 11: only pAct has his armour and his blows
-  for (let g = 0; g < 48; g += 3) if (g !== captain) group(g, 0);
-  pCorner.use(C);
-  for (let g = 0; g < 48; g++) if (g % 3 && g - (g % 3) !== captain) group(g, g % 3);
-  pAct.use(C);
-  for (let k = 0; k < 3; k++) group(captain + k, k);
+  paint(pSpear, [0]);
+  paint(pSpearFar, [1, 2]);
+  paint(pCrowd, NEAR_ONES);
+  paint(pCorner, FAR_ONES);
+  paint(pAct, CAPTAIN); // only this one has his armour and his blows
+}
+// At the title a third of the picture lies under the paper with the name (pages/title.js): that part is not painted. Returns how much of the width.
+// Not while the paper is still fading in, not on a phone (there it lies above), not at the river, whose mirror image is painted in between
+let underPaper = 0; // since when the paper lies there
+function hiddenLeft() {
+  if (state !== 'title' || pages.at || stage.on || phone.up || place.id === 'river' || $('#title').classList.contains('hide')) return (underPaper = 0);
+  underPaper ||= performance.now();
+  return performance.now() - underPaper < 1500 ? 0 : (min(innerWidth * 0.46, innerHeight * 1.05) * 0.72) / innerWidth;
 }
 function draw(dt, al) {
   drawT += dt;
@@ -224,7 +251,7 @@ function draw(dt, al) {
     const put = (x, y, z, ph, a, b, f, s, t, w, lx = 0, lz = 0) => {
       d.set([x, y, z, ph, lx, lz, a, b, f, s, t, w], iBig.n++ * 12);
     };
-    if (throneShadow) put(0, 1.5, -118, 0, 0, 1, 0, throneShadow, 13.2, 0); // the hall shows itself: the shadow on the throne, seen from afar
+    if (throneShadow) put(...THRONE, 0, 0, 1, 0, throneShadow, 13.2, 0); // the hall shows itself: the shadow on the throne, seen from afar
     iBig.act = iBig.n;
     for (const s of statues) put(s[0], 5, s[1], 0, s[2], s[3], 0, 6.4, 13.35, 0);
     iBig.send();
@@ -385,9 +412,9 @@ function draw(dt, al) {
   gl.enable(gl.POLYGON_OFFSET_FILL);
   gl.polygonOffset(2.2, 4);
   if (S.sh > 0.02) {
-    const u = { uVP: SM, uAnim: 1, uAtk: 0, uHero: [hx, clk, hz] };
+    const u = { uVP: SM, uAnim: 1, uAtk: 0, uHero: [hx, clk, hz], uStamp: theatre.stamp };
+    drawArmy(u, true);
     pActS.use(u);
-    drawArmy();
     heroLook().mesh.draw(iHero.n);
     pActS.use({ uAnim: 0.4, uAtk: 0.02 });
     mE.draw(iBig.n);
@@ -403,6 +430,11 @@ function draw(dt, al) {
   // the picture
   gl.bindFramebuffer(gl.FRAMEBUFFER, buf.m);
   gl.viewport(0, 0, W, H);
+  const cut = hiddenLeft();
+  if (cut) {
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(floor(W * cut), 0, W, H);
+  }
   gl.clearColor(...S.paper, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   bindT(4, tSh);
@@ -446,7 +478,7 @@ function draw(dt, al) {
   gpu.mark('soldiers');
   drawArmy(C);
   gpu.mark('others');
-  pAct.use({ uAtk: 0.02, uAnim: 1, uCrack: 0.55, uGlow: 0.85 });
+  pAct.use({ ...C, uAtk: 0.02, uAnim: 1, uCrack: 0.55, uGlow: 0.85 }); // all of C: in a picture without a soldier near by, the army has not told it
   mE.draw(iBig.n);
   pAct.use({ uAnim: 0, uAtk: 0 });
   mD.draw(iDrag.n);
@@ -475,6 +507,7 @@ function draw(dt, al) {
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, iPart.used);
   if (h.alive) {
     // the hero comes last and in front of everything, on a quiet spot of paper: nobody and nothing ever hides who you are
+    paintThrough(C, hx, hz, dt); // look/turn.js
     gl.disable(gl.DEPTH_TEST);
     quietSpot(C, hx, 1.1 + (h.y || 0), hz);
     gl.enable(gl.DEPTH_TEST);
@@ -488,9 +521,8 @@ function draw(dt, al) {
     gl.enable(gl.CULL_FACE);
     pAct.use(C);
     drawCaptain();
-    whoIsHidden(hx, hz, dt);
-    pAct.use({ uHid: turn.hid });
     heroLook().mesh.draw(iHero.n);
+    tintThrough(C);
     gl.disable(gl.CULL_FACE);
     gl.depthRange(0, 1);
   }
@@ -504,6 +536,10 @@ function draw(dt, al) {
   gpu.mark('last pass');
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, fullW, fullH);
+  if (cut) {
+    gl.enable(gl.SCISSOR_TEST); // some places have switched it off
+    gl.scissor(floor(fullW * cut) + 2, 0, fullW, fullH);
+  }
   bindT(6, buf.t);
   pPost.use({
     uS: 6,
@@ -534,6 +570,7 @@ function draw(dt, al) {
     uGiants: giants.length ? 1 + giantPale : 0, // above 1: the hero is near him, his line is pale (giants/fight.js)
   });
   full();
+  if (cut) gl.disable(gl.SCISSOR_TEST);
   live = false;
   gpu.mark();
   load.end();

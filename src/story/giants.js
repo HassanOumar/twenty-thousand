@@ -19,7 +19,7 @@ const ENTRY = {
   },
 };
 const entrance = (() => {
-  const v = { x: 0, z: 0, D: 0, p: 0, yaw: 0, y: 0 },
+  const v = { x: 0, z: 0, D: 0, p: 0, y: 0 },
     from = { ...v };
   let g = null, // whom we look at
     k = 0, // 0 the view of the battle, 1 all the way there
@@ -28,22 +28,18 @@ const entrance = (() => {
   const held = new Map(); // formations: where they stood when it began
   // where the camera of the battle would be now
   function usual() {
-    turned(giantLean.x, giantLean.z, turn.yaw);
-    return { x: hero.x + turned.x, z: hero.z + turned.z, D: clamp(wishD || 50, 44, 92) * zoom, p: 0.98 + turn.up, yaw: turn.yaw, y: 0 };
+    return { x: hero.x + giantLean.x, z: hero.z + giantLean.z, D: clamp(wishD || 50, 44, 92) * zoom * phone.far, p: 0.98, y: 0 };
   }
   function there() {
     const o = { ...ENTRY._, ...ENTRY[g.kind] },
-      a = o.hall ? 0 : atan2(hero.x - g.x, hero.z - g.z),
       h = o.tall ? o.tall * g.S : g.h || 17 * g.S,
       q = o.hall ? 0 : 0.22;
     return {
       x: lerp(g.x, hero.x, q),
       z: lerp(g.z, hero.z, q),
-      D: max(h * o.far, 26),
+      D: max(h * o.far, 26) * (phone.up && !o.hall ? 1.3 : 1),
       p: o.p,
-      // a little round to its front, never so far that left and right change
-      yaw: abs(a) < 2 ? clamp(a, -0.5, 0.5) : 0,
-      y: h * o.up,
+      y: h * (o.up + (phone.up && !o.hall ? 0.3 : 0)), // held upright: room for the words above its head
     };
   }
   function lead(c, dt) {
@@ -135,14 +131,10 @@ function giantScene(g) {
         len: o.len,
         live: true, // the world runs
         soft: true,
-        // a long name takes two lines
+        // while they climb: what it is made of. When it stands: its name. On strips of paper, so that they can be read over a stormy sea as well
         say: [
-          [
-            1.1,
-            o.len - 0.9,
-            g.name.length > 14 ? g.name.replace(/ (?=\S+$)/, '|') : g.name,
-            { at: [0.19, g.name.length > 14 ? 0.23 : 0.18], size: 96, dark: day().nit > 0.45, halo: day().nit > 0.45 ? '#0c0a10' : brush.PAPER },
-          ],
+          ...(first ? [[0.7, 3.5, 'They climbed on|each other’s shoulders.', { at: [0.2, 0.2], size: 50, slip: true }]] : []),
+          [first ? 3.5 : 1.1, o.len - 0.7, g.name, { at: [0.2, 0.18], size: 88, slip: true }],
         ],
         cues: [
           ...(o.cues ? o.cues(g) : [[o.len - 0.8, () => entrance.over()]]),

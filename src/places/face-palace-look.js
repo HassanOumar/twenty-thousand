@@ -33,7 +33,7 @@ const hueRun = new Float32Array(24); // up to six fronts: place, how wide, how m
       C.uMoon = [hue.moon.x, hue.moon.z, hue.moon.r];
     },
     get glsl() {
-      return plain.glsl + 'uniform vec4 uHueRun[6];uniform vec3 uMoon;';
+      return plain.glsl.replace('MAP false', 'MAP true') + 'uniform vec4 uHueRun[6];uniform vec3 uMoon;';
     },
     ground: plain.ground.replace(
       HOOK,

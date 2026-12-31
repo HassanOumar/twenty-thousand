@@ -3,6 +3,23 @@
 // where the hero stands and hurls what it has caught, and later it hammers with the fist. Then it hangs there tired: a ring round the wrist, where
 // it comes out of the ground, and it falls over on its back. The lamp lies in the open palm (giants/fight.js). Every phase breaks two fingers off.
 const HB = { FORE: 0, CUFF: 1, PALM: 2, FING: 3, THUMB: 15, LOAD: 18 }; // four fingers with three bones each, the thumb has three
+// what is painted on it (giants/giant-ink.js): cold pale skin with dark folds, sheaths of gold on the nails, and over the back of the hand a plate of the Emperor's armour
+const HANDSKIN = {
+  arm: () => HUES.bone,
+  sleeve(q) {
+    if (q.t > 0.82) return HUES.pale;
+    const cloud = sin(q.t * 9) * cos(q.a * 3);
+    return cloud > 0.62 ? HUES.gold : HUES.lack;
+  },
+  palm(q) {
+    if (q.c > 0) return dyed(HUES.bone, HUES.pall, max(lick(q.y - 3.2 - 0.25 * q.x, 0.22, 0.14), lick(q.y - 5 + 0.18 * q.x, 0.2, 0.14)));
+    const d = hypot(q.x, (q.y - 3.4) * 0.95);
+    return d < 0.95 ? HUES.pale : d < 2.2 ? HUES.lack : d < 2.75 ? HUES.gold : dyed(HUES.bone, HUES.pall, soft(3, 4.6, abs(q.x)) * 0.6);
+  },
+  finger: (q) => dyed(HUES.bone, HUES.pall, max(soft(0.2, 0.04, q.t), soft(0.86, 0.98, q.t)) * 0.9),
+  ring: (q) => (q.t > 0.3 && q.t < 0.68 ? HUES.pale : HANDSKIN.finger(q)),
+  nail: (q) => (q.t > 0.36 ? dyed(HUES.gold, HUES.pale, soft(0.4, 0.8, q.t)) : HUES.bone),
+};
 const HF = [
     // sideways on the knuckles, lengths of the three bones, how thick
     [-4.0, 4.3, 3.2, 2.7, 0.95],
@@ -16,6 +33,7 @@ giantKinds.hand = {
   name: "The Emperor's Hand",
   count: 6000,
   hold: 3,
+  cold: true,
   fight: {
     glows: 'hand',
     strings: [
@@ -155,7 +173,7 @@ giantKinds.hand = {
       up: -1,
       tilt: 0.25,
       tone: 0.5,
-      dye: DYE.SKIN,
+      paint: HANDSKIN.arm,
       skin: sk([
         [0, 2.6, 2.3],
         [0.5, 2.2, 1.8],
@@ -172,7 +190,7 @@ giantKinds.hand = {
       head: -1,
       tilt: 0.3,
       tone: (t) => (t > 0.84 ? 0 : 1),
-      dye: (t, a, c) => (t > 0.84 || (t < 0.78 && sin(t * 15) * cos(atan2(a, c) * 4) > 0.78) ? DYE.GOLD : DYE.BLACK), // the Emperor's own robe
+      paint: HANDSKIN.sleeve,
       skin: sk([
         [0, 2.4, 2.0],
         [0.35, 3.0, 2.7],
@@ -188,7 +206,7 @@ giantKinds.hand = {
       tilt: 0.25,
       dense: 1.15,
       tone: (t, s, c) => (c > 0 ? 0 : 0.5),
-      dye: DYE.SKIN,
+      paint: HANDSKIN.palm,
       skin: sk([
         [0, 1.8, 1.3],
         [0.2, 2.9, 1.5, 0.1],
@@ -207,7 +225,7 @@ giantKinds.hand = {
           tilt: j === 2 ? (t) => (t > 0.8 ? 0.9 : 0.25) : 0.25,
           // light nails, dark joints
           tone: (t, s, c) => (j === 2 && t > 0.55 && c < 0 ? 0 : t > 0.86 || (t < 0.12 && j) ? 1 : c > 0.2 ? 0 : 0.5),
-          dye: (t) => (j === 2 && t > 0.45 ? DYE.GOLD : DYE.SKIN), // nails of gold
+          paint: j === 2 ? HANDSKIN.nail : q === 1 && !j ? HANDSKIN.ring : HANDSKIN.finger,
           dense: 1.1,
           skin: sk(
             j === 2
@@ -238,7 +256,7 @@ giantKinds.hand = {
         at: j ? 1 : 0.3,
         tilt: 0.25,
         tone: (t, s, c) => (j === 2 && t > 0.5 && c < 0 ? 0 : c > 0.2 ? 0 : 0.5),
-        dye: (t) => (j === 2 && t > 0.45 ? DYE.GOLD : DYE.SKIN),
+        paint: j === 2 ? HANDSKIN.nail : HANDSKIN.finger,
         skin: sk(
           j === 2
             ? [

@@ -135,7 +135,9 @@ const KIND = [
   },
 ];
 const kindNo = Object.fromEntries(KIND.map((k, i) => [k.id, i]));
-const paceOf = (i) => KIND[ty[i]].sp * (0.85 + sd[i] * 0.3) * dir.quick; // everybody has his own usual speed
+// everybody has his own usual speed. One spearman in twelve is a runner: nearly as fast as the hero, so nobody can only run away from them
+const RUNNER = 0.9,
+  paceOf = (i) => KIND[ty[i]].sp * (0.85 + sd[i] * 0.3) * (!ty[i] && sd[i] > RUNNER ? 1.65 : 1) * dir.quick;
 const within = (v, m = 3) => clamp(v, m - HALF, HALF - m);
 const life = (t) => 14 * KIND[t].life * hpMul();
 let byRing = false; // while a ring breaks what is inside it: 1 and its embers, so 4 = nothing holds
@@ -271,7 +273,7 @@ function pose(i, t, dt) {
     k = 14;
   } else if (t === 5) a = km[i] === 1 ? 1 : 0;
   else if (t === 6) a = kt[i] > 3.9 ? 1 : 0;
-  else if (t === 7) return void (act[i] = clamp((kt[i] - 0.7) * 2, 0, 1));
+  else if (t === 7) return void (act[i] = kt[i] > 0.7 ? min(1, (kt[i] - 0.7) * 2) : clamp(1 - kt[i] / 0.14, 0, 1)); // the sticks come down just before the beat, then rise slowly
   act[i] += (a - act[i]) * min(1, dt * k);
 }
 let fireN = 0,
@@ -579,16 +581,17 @@ function rider(i, X, Z, dx, dz, d, dt) {
     }
   }
 }
-// a standard bearer makes ranks out of a crowd
+// a standard bearer makes ranks out of a crowd, but only of those who are not at the hero's heels: they hunt on
+const HEELS = 14; // metres
 function rally(i) {
   const who = [];
   near(px[i], pz[i], 8, (j) => {
-    if (j !== i && st[j] === 1 && ty[j] === 0 && !fm[j] && daze[j] <= 0) who.push(j);
+    if (j !== i && st[j] === 1 && ty[j] === 0 && !fm[j] && daze[j] <= 0 && hypot(px[j] - hero.x, pz[j] - hero.z) > HEELS) who.push(j);
   });
   if (who.length < 30) return;
   who.length = min(who.length, 120);
   const w = Math.ceil(sqrt(who.length));
-  const f = muster('march', who, rows(w, Math.ceil(who.length / w)), { hold: 9, x: px[i], z: pz[i] });
+  const f = muster('march', who, rows(w, Math.ceil(who.length / w)), { hold: 5, x: px[i], z: pz[i] });
   if (!f) return;
   fm[i] = f.id;
   mood[i] = STAND;

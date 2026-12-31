@@ -198,7 +198,6 @@ const battle = (() => {
     if (z > 0.7) snd.hit('gongMid', { t, v: k * (0.3 + 0.3 * z), up: score.tuned.G, bus: 'metal', imp: 9 });
     if (z > 0.8 && every('grand', 6)) {
       snd.hit('gongBig', { t, v: k * 0.6, up: score.tuneTo(31) * 0.5, bus: 'metal', imp: 9 });
-      if (z > 0.88) score.rest(1);
     }
     roll = min(1.6, roll + 0.5 * z);
     loud = min(loud, 0.6);
@@ -469,7 +468,7 @@ const battle = (() => {
   on('fall', () => {
     if (!live()) return;
     const t = snd.now();
-    snd.duck(0.02, 1.8, 1.4, t, 0.05);
+    snd.duck(0.02, 1.8, 1.4, t, 0.05, true);
     snd.hit('warSlam', { t, v: 0.8, up: score.tuned.B - 2, bus: 'far', imp: 20 });
     snd.hit('gongBig', { t, v: 0.8, up: -4, bus: 'metal', imp: 20 });
     snd.hit('braam', { t: t + 0.02, v: 0.5, up: score.tuneTo(38), bus: 'far', imp: 15 });
@@ -478,7 +477,7 @@ const battle = (() => {
     if (!live()) return;
     const t = snd.now();
     snd.leave(0.06);
-    snd.duck(0.01, 1.9, 0.3, t, 0.02);
+    snd.duck(0.01, 1.9, 0.3, t, 0.02, true);
     snd.hit('boom3', { t, v: 1.2, up: score.tuneTo(26), bus: 'far', imp: 20 });
     snd.hit('warSlam', { t, v: 1, up: score.tuned.B, bus: 'far', imp: 20 });
     snd.hit('gongBig', { t, v: 1, bus: 'metal', imp: 20 });

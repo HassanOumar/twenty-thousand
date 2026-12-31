@@ -19,8 +19,8 @@
 //   drumbeat, thinghit, drumbreaks, cartbreaks, hillfalls, statue, sluice                    the things of the orders (places/orders-things.js, places/orders-*.js)
 //   heart { at: 'opens', x, z, sec } { at: 'struck' | 'closes' }     phase { g, phase }     plate { g, left }     and dir.press, 0 to 1
 const fightSound = (() => {
-  // the great moments of the places silence everything (score.freeze); while the heart of a giant burns white only the music is silent
-  const live = () => snd.on && state !== 'title' && (!score.frozen || white),
+  // the great moments of the places silence everything (score.freeze)
+  const live = () => snd.on && state !== 'title' && !score.frozen,
     side = (x) => clamp(((x ?? hero.x) - cam.x) / 30, -0.7, 0.7),
     away = (o) => hypot((o.x ?? hero.x) - hero.x, (o.z ?? 0) - (hero.z ?? 0)),
     near = (o, half = 22) => 1 / (1 + away(o) / half),
@@ -289,7 +289,7 @@ const fightSound = (() => {
     battle.fog('blow');
     dull = 0;
     snd.leave(0.02, true); // whatever sounds ends here, the blow that struck him as well
-    snd.gap(t, sec);
+    snd.gap(t, sec, 0.015);
     snd.hit('heart', { t: t + 0.46 * sec, v: 2.6, up: -4, bus: 'front', imp: 30 });
     snd.hit('thudBig', { t: t + 0.46 * sec, v: 1.5, up: low() - 7, bus: 'front', imp: 30 });
   });
@@ -1011,8 +1011,6 @@ const fightSound = (() => {
       heart = null;
       if (!live() || white) return;
       white = { t: 0, up: true };
-      score.freeze(true);
-      snd.leave(0.25);
       snd.aside(0.25, 1.6, 0.3, t, 0.2);
       snd.hit('breath', { t, v: 1.3, up: score.ladder(0, 38) - 62, bus: 'men', imp: 14 });
     } else if (at === 'waits') {
@@ -1028,9 +1026,7 @@ const fightSound = (() => {
     } else if (at === 'struck') {
       if (!live()) return;
       if (overdue && !white) {
-        // it was long in coming, and still the world stands still for it
-        white = { t: 0, up: false };
-        score.freeze(true);
+        white = { t: 0, up: false }; // it was long in coming, and still the world listens
       }
       overdue = false;
       if (white && !white.struck) {
@@ -1097,14 +1093,14 @@ const fightSound = (() => {
       snd.hit(q % 3 === 2 ? 'debris' : 'shield', { t: t + at, v: (1 - 0.1 * q) * k, up: -5 - q, pan: clamp(pan + 0.3 * ((q % 3) - 1), -0.9, 0.9), bus: 'front', imp: 13 }); // prettier-ignore
   });
 
-  // ── the end of a giant (giants/fight.js). His heart burns white, only one blow is missing: nobody plays any more, everything holds its breath, and a slow great
-  // heart beats together with the one on the screen until the hero strikes. Then half a second of nothing; he breaks (`giantbreaks`); the ground answers
+  // ── the end of a giant (giants/fight.js). His heart burns white, only one blow is missing: the music steps back, and a slow great
+  // heart beats together with the one on the screen until the hero strikes. Then half a second in which the battle is silent; he breaks (`giantbreaks`); the ground answers
   // (`giantfall`), and the march is back
   let white = null; // { t, up }
   function unfreeze() {
     if (!white) return;
     white = null;
-    score.freeze(false);
+    score.turn('march');
   }
   function whiteHeart(dt) {
     white.t += dt;
@@ -1112,7 +1108,6 @@ const fightSound = (() => {
       // the picture has been held and lets go now
       if (!white.nothing) {
         white.nothing = true;
-        snd.leave(0.02, true);
         snd.gap(snd.now(), 0.45);
       }
       if (white.t > 6) unfreeze(); // whatever happened to him

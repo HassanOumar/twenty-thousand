@@ -21,25 +21,6 @@ const hands = (() => {
     heldT = 0,
     blowOn = false, // the key of the brush is held
     blowT = -1e9; // when it was pressed: a short press counts a moment longer, so that none is lost while the last blow still runs
-  // Up is always up in the picture, also when the view has turned (look/turn.js). But as long as the hand does not move, nothing changes: whoever runs
-  // straight on goes on straight, and only when he steers does his hand catch up with the view, by as much as it moves.
-  let heldYaw = 0, // the view that the hand steers by
-    lastWay = null;
-  const steer = (x, z) => {
-    if (!x && !z) {
-      lastWay = null;
-      heldYaw = turn.yaw;
-      return [0, 0];
-    }
-    const a = atan2(x, z);
-    if (lastWay !== null) {
-      const moved = abs(((a - lastWay + PI * 5) % TAU) - PI);
-      heldYaw += clamp(turn.yaw - heldYaw, -moved, moved);
-    } else heldYaw = turn.yaw;
-    lastWay = a;
-    turned(x, z, heldYaw);
-    return [turned.x, turned.z];
-  };
   const thumb = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
   const keysOf = (a) => opt('keys')?.[a] || KEYS[a];
   const down = (a) => keysOf(a).some((c) => keys[c]);
@@ -72,10 +53,6 @@ const hands = (() => {
     get last() {
       return last;
     },
-    // how far the picture was turned when the hand steered last: what it holds now goes this way
-    get yaw() {
-      return heldYaw;
-    },
     get thumb() {
       return thumb;
     },
@@ -83,11 +60,11 @@ const hands = (() => {
     keysOf,
     nameOf,
     dir() {
-      if (thumb.id !== null) return steer(thumb.dx, thumb.dy);
+      if (thumb.id !== null) return [thumb.dx, thumb.dy];
       let x = (down('right') ? 1 : 0) - (down('left') ? 1 : 0),
         z = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
       if (!x && !z) [x, z] = stick;
-      return steer(x, z);
+      return [x, z];
     },
     blow(on) {
       if (on) blowT = performance.now();
@@ -184,7 +161,7 @@ const hands = (() => {
 on('ringblast', (b) => b.kills > 40 && hands.rumble(min(0.6, b.kills / 2500), min(0.4, b.kills / 900), 90 + min(160, b.kills / 12)));
 on('fall', () => hands.rumble(0.6, 0.2, 260));
 on('step', () => state === 'play' && !pending && hands.strikes(), -96);
-on('struck', (s) => s.hits && hands.rumble(s.heavy ? 0.5 : 0.22, 0.3, s.heavy ? 130 : 60));
+on('struck', (s) => s.hits && state !== 'title' && hands.rumble(s.heavy ? 0.5 : 0.22, 0.3, s.heavy ? 130 : 60));
 
 // ── what a press means when nobody fights: start, go on, skip a show
 const everPlayed = () => save.get('sum.nights', 0) > 0;
@@ -218,6 +195,7 @@ function unpause() {
 }
 
 // ── keyboard
+const soundKey = () => !Object.keys(KEYS).some((a) => hands.keysOf(a).includes('KeyM')); // M switches the sound, unless he uses it for something else
 let keyWish = null; // the settings wait for a new key: keyWish(code)
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -246,15 +224,13 @@ addEventListener('keydown', (e) => {
     else if (e.repeat) return;
     else if (c === 'Escape' || c === 'Backspace') pages.act('back');
     else if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') pages.act('ok');
-    else if (!pages.act(c) || c === 'KeyM') c === 'KeyM' && snd.mute();
+    else if (c === 'KeyM') soundKey() && snd.mute();
+    else pages.act(c);
     return;
   }
   if (e.repeat) return;
   keys[c] = 1;
-  if (c === 'KeyM') {
-    snd.mute();
-    return;
-  }
+  if (c === 'KeyM' && soundKey()) return snd.mute();
   if (pending) {
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].indexOf(c);
     if (i >= 0) choose(i % 4, true);
@@ -338,7 +314,12 @@ document.addEventListener('visibilitychange', () => {
 if (hasScreen) {
   const t = hands.thumb,
     pad = $('#touch'),
-    onDash = (q) => hypot(q.clientX - (innerWidth - 62), q.clientY - (innerHeight - 74)) < 52;
+    // how far a finger is from the middle of a sign, wherever that lies on this phone
+    from = (e, q) => {
+      const r = e.getBoundingClientRect();
+      return r.width ? hypot(q.clientX - r.left - r.width / 2, q.clientY - r.top - r.height / 2) : 1e9;
+    },
+    onDash = (q) => from(c, q) < 52;
   let blow = null; // the finger that strikes
   const c = $('#tdash'),
     d = paper.dpr();
@@ -350,7 +331,11 @@ if (hasScreen) {
   g.arc(42, 42, 36, 0, 7);
   g.fill();
   brush.stroke(g, Array.from({ length: 20 }, (_, k) => [42 + cos(k / 3) * 36, 42 + sin(k / 3) * 36, 5 - k * 0.12]), { col: '#d9992b', dry: 0.3, seed: 3 });
-  for (const [y, l] of [[30, 20], [42, 32], [54, 20]]) brush.stroke(g, [[42 + l / 2 + 4, y, 7], [42, y, 5], [42 - l / 2 - 4, y, 1.5]], { seed: y, dry: 0.3 }); // prettier-ignore
+  // the hero with his hat, leaning forward, and behind him the air that he tears
+  for (const [y, a, b] of [[33, 14, 33], [45, 10, 30], [57, 16, 32]]) brush.stroke(g, [[b, y, 4.5], [a, y, 1.2]], { seed: y, dry: 0.3 }); // prettier-ignore
+  brush.stroke(g, [[41, 60, 4.5], [47, 52, 5.5], [53, 58, 4.5], [60, 63, 3.5]], { seed: 5 }); // prettier-ignore
+  brush.stroke(g, [[46, 53, 11], [52, 41, 13], [55, 35, 9]], { col: brush.RED, seed: 6 }); // prettier-ignore
+  brush.stroke(g, [[42, 25, 3], [54, 25, 9], [68, 33, 3]], { col: '#c98f2a', seed: 7 }); // prettier-ignore
   const end = (e) => {
     for (const q of e.changedTouches)
       if (q.identifier === t.id) {
@@ -371,7 +356,7 @@ if (hasScreen) {
       if (e.cancelable && !e.target.closest('button')) e.preventDefault();
       for (const q of e.changedTouches) {
         if (press()) return;
-        if (q.clientX > innerWidth - 60 && q.clientY < 60) return pause();
+        if (from($('#stop'), q) < 36) return pause();
         if (q.clientX < innerWidth * 0.55 && t.id === null) {
           Object.assign(t, { id: q.identifier, x: q.clientX, y: q.clientY, dx: 0, dy: 0 });
           pad.innerHTML = `<i style="left:${t.x}px;top:${t.y}px"></i><b style="left:${t.x}px;top:${t.y}px"></b>`;

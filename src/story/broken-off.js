@@ -36,7 +36,7 @@ const brokenOff = (() => {
     const e = document.createElement('div');
     e.className = 'moment broken';
     e.classList.toggle('high', !!pages.at);
-    e.innerHTML = `<p>Your last night was cut short. You still get its ${fmt(powder)} gunpowder.</p>`;
+    e.innerHTML = `<p>Your last night ended too soon. You keep the ${fmt(powder)} gunpowder you earned.</p>`;
     document.body.append(e);
     paper.under(e, { seed: 11 });
     setTimeout(() => e.classList.add('go'), 7000);

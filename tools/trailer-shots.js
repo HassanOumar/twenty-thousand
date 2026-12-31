@@ -271,6 +271,7 @@
       storm.next = 1e9;
       S.put(4, 26, 0.7, 0.6);
       S.G = S.giant('walker', 4, 6, 1.1, 8);
+      S.G.tinted = 100;
       S.stand(S.G, 4, 5);
       S.clear(4, 24, 9, (i) => st[i] === 2);
       S.put(4, 24, 1, 0.3);
@@ -499,6 +500,7 @@
         S.put(o.hx ?? o.x, o.hz, 0, -1);
         S.G = S.giant(o.kind, o.x, o.z, o.size, o.sec || 8);
         S.stand(S.G, o.x, o.z, o.a || 0);
+        if (!o.clay) S.G.tinted = 100; // the colour has run over him while nobody looked
         S.clear(o.hx ?? o.x, o.hz, o.free || 7, (i) => st[i] === 2);
         S.put(o.hx ?? o.x, o.hz, 0, -1);
         if (o.road) S.runs(o.road, o.v || 9);
@@ -517,6 +519,7 @@
     run: 84,
     ...giantShot({
       kind: 'walker',
+      clay: true,
       x: 4,
       z: 6,
       size: 1.4,
@@ -821,6 +824,7 @@
       S.put(0, -70, 0, -1);
       S.wait(1);
       S.G = wakeGiant('emperor', 0, -118, 1.4);
+      S.G.tinted = 100;
       dir.boss = S.G;
       S.wait(7);
       const f = FILM.along(ring(0, -72, 13, 48, 2.2, 0.05));

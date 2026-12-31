@@ -45,11 +45,18 @@ const ending = (() => {
     veil.style.opacity = alpha;
   }
 
+  if (hasScreen) {
+    const css = document.createElement('style');
+    css.textContent = 'body.hushed #hud,body.hushed #words,body.hushed #air{opacity:0!important;transition:opacity .5s}';
+    document.head.append(css);
+  }
+
   // ── the moment the Emperor falls: everybody stops
   on('win', () => {
     if (!lastNight()) return;
     // nothing flies in front of the boy any more, and nothing stands in the way of the last ring
     me.quiet = true;
+    if (hasScreen) document.body.classList.add('hushed');
     toys.length = blades.length = dragons.length = 0;
     for (const q of ordersHere()) for (const p of q.pillars || []) p[0] = 9999; // they stand again when a night begins (places/orders-things.js)
     walls();
@@ -59,7 +66,15 @@ const ending = (() => {
       vx[i] = vz[i] = 0;
     }
   });
+  // what belongs to the fight goes at once and does not come back: signs on the ground, white flags, large words, numbers
+  on('step', () => me.quiet && (omens.length = 0), 99);
+  on('lights', () => me.quiet && (iFlag.n = 0), 99);
+  // nor the ring at his feet that says when he can dash (weapons/dash.js, order -4)
+  let feet = null;
+  on('drawClear', (C) => me.quiet && ((feet = C.uHero), (C.uHero = [9e3, 0, 9e3])), -5);
+  on('drawClear', (C) => feet && ((C.uHero = feet), (feet = null)), -3);
   on('reset', () => {
+    if (hasScreen) document.body.classList.remove('hushed');
     me.boy = null;
     me.done = me.quiet = false;
     me.sink = 0;
@@ -352,9 +367,17 @@ const ending = (() => {
       camLead = lead;
       up = 999;
       place.open = 1;
-      hero.vx = hero.vz = 0;
-      Object.assign(view, { x: ring.cx, z: ring.cz, D: 44, p: 0.86 });
-      Object.assign(cam, { x: view.x, z: view.z, D: 44, p: 0.86, y: 0 });
+      // first the two of them, near, side by side, their heads up; then the whole hall
+      const b = me.boy || { x: ring.cx, z: ring.cz },
+        h = hero;
+      h.x = h.px = b.x - 1.7;
+      h.z = h.pz = b.z + 0.25;
+      h.vx = h.vz = 0;
+      h.ux = 0.9; // he stands with his back half to us and looks from the boy up to the sky
+      h.uz = -0.44;
+      Object.assign(lastBoy, { ux: -0.2, uz: 0.98, look: 0, up: 1 });
+      Object.assign(view, { x: b.x - 0.8, z: b.z, D: 8.6, p: 0.2, y: 0.9 });
+      Object.assign(cam, view, { yaw: 0 });
       for (const l of pl.lamps) l.on = true;
       wait(120, () => curtainOf('', 0, 1.6));
       say1('colours');
@@ -413,9 +436,17 @@ const ending = (() => {
       to = { x: hero.x, z: hero.z, D: 40 + min(56, drawn * 0.16), p: 0.92 };
     } else if (me.phase === 'closed' || me.phase === 'rise') to = { x: ring.cx, z: ring.cz, D: clamp(ring.R * 3.1, 46, 150), p: 1.0 };
     else if (me.phase === 'colours' || me.phase === 'end') {
-      const u = clamp(t / 13, 0, 1),
-        e = u * u * (3 - 2 * u);
-      Object.assign(v, { x: lerp(ring.cx, 0, e * 0.6), z: lerp(ring.cz, 0, e * 0.6), D: lerp(44, 182, e), p: lerp(0.86, 1.22, e) });
+      const u = clamp((t - 1.9) / 12, 0, 1),
+        e = u * u * (3 - 2 * u),
+        b = me.boy || { x: ring.cx, z: ring.cz };
+      // as many metres further away in every second as it is away already: so one glides, and does not jump
+      Object.assign(v, {
+        x: lerp(b.x - 0.8, 0, e * 0.6),
+        z: lerp(b.z, 0, e * 0.6),
+        D: 8.6 * (182 / 8.6) ** e,
+        p: lerp(0.2, 1.22, min(1, e * 1.25)),
+        y: 0.9 * (1 - e),
+      });
     }
     if (to) for (const q in to) v[q] += (to[q] - v[q]) * (q === 'x' || q === 'z' ? 1 - exp(-dt * 3) : k);
     if (me.phase !== 'sky') Object.assign(c, v);
@@ -450,7 +481,8 @@ const ending = (() => {
       flood[2] = 8 + 250 * u ** 1.6;
       flood[3] = 1;
       pl.lit = min(1, 0.3 + u);
-      // light falls through the open roof
+      // light falls through the open roof; the further away we are, the more of it
+      const wide = 1 + 1.3 * sm(5, 12, t);
       for (let a = -5; a <= 5; a++)
         for (let b = -5; b <= 5; b++) {
           const x = a * 23,
@@ -458,7 +490,7 @@ const ending = (() => {
             r = hypot(x - ring.cx, z - ring.cz),
             k = clamp((flood[2] - r + 14) / 26, 0, 1),
             q = floor(r / 8.5) % 5;
-          if (k > 0) light(x, z, 23, 11, (0.75 + dyes[q * 3] * 0.8) * k, (0.7 + dyes[q * 3 + 1] * 0.8) * k, (0.62 + dyes[q * 3 + 2] * 0.8) * k, 0);
+          if (k > 0) light(x, z, 23, 11, (0.75 + dyes[q * 3] * 0.8) * k * wide, (0.7 + dyes[q * 3 + 1] * 0.8) * k * wide, (0.62 + dyes[q * 3 + 2] * 0.8) * k * wide, 0);
         }
       if (t > 16.5) finale(2.4);
     }
@@ -471,7 +503,7 @@ const ending = (() => {
     [
       ['nights', save.get('sum.nights', 0)],
       ['rings', save.get('sum.rings', 0)],
-      ['clay soldiers that became stars', save.get('sum.kills', 0)],
+      ['soldiers became stars', save.get('sum.kills', 0)],
       ['in the greatest ring', save.get('best.ring', 0)],
     ].filter((q) => q[1] > 0);
   me.start = skyEnding;

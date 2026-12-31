@@ -1,11 +1,49 @@
 // ───────── the Walker: a warrior of three thousand
-// A pointed helmet with a plume, plates that stand off his shoulders, a flared coat of armour and two flags on his back like a general on the
-// stage: whoever sees him small, from behind or from the side, must see a warrior.
+// A night watchman on his round: a black pointed hat with a rim of gold and a plume, a cape of straw that stands off his shoulders, a skirt of straw,
+// blue sleeves and trousers, two flags with the moon on his back and a lantern at his belt. Whoever sees him small, from behind or from the side, must know him.
 // He walks with heavy steps (every step is announced where it lands), stamps a wave into the ground, sweeps an arm along a lane and throws
 // a handful of soldiers. A ring round a foot breaks that leg: he goes down on one knee, close enough for every weapon, and gets up thinner.
 // The third ring brings him down.
-const WB = { FOOT: 0, SHIN: 2, THIGH: 4, TRUNK: 6, SKIRT: 7, HEAD: 8, KNOT: 9, ARM: 10, FORE: 12, FIST: 14, LOAD: 16, PLATE: 17, FLAG: 19 };
+const WB = { FOOT: 0, SHIN: 2, THIGH: 4, TRUNK: 6, SKIRT: 7, HEAD: 8, KNOT: 9, ARM: 10, FORE: 12, FIST: 14, LOAD: 16, PLATE: 17, FLAG: 19, LAMP: 21 };
 const WL = { shin: 5.3, thigh: 5.1, trunk: 6.6, arm: 4.8, fore: 4.7 };
+// what is painted on him (giants/giant-ink.js). A soldier is a broad brush: nothing smaller than he is can be read.
+// Straw: rows that hang over each other, dark where one slips under the next
+const strawy = (u, v) => {
+  const [e, f] = scaly(u, v, 0.3);
+  return dyed(dyed(HUES.pale, HUES.straw, f * 1.6), HUES.thatch, max(e * 0.6, soft(0.55, 1, f)));
+};
+const walkerFace = (q) => {
+  const x = abs(q.x),
+    y = q.y;
+  if (y > 2.7) return HUES.gold; // under the brim
+  if (q.c < 0.05) return HUES.ink;
+  let v = lick(hypot((x - 0.75) * 0.8, y - 1.75), 0.5, 0.08) ? HUES.soot : HUES.mask; // the eyes burn in dark sockets
+  if (y < 1.05 - 0.3 * x) v = HUES.ink; // moustache and beard are one broad stroke
+  return v;
+};
+const WALKERSKIN = {
+  foot: (q) => dyed(HUES.pale, HUES.thatch, lick(sin(q.y * 2.6), 0.2, 0.2)), // sandals of straw
+  shin: (q) => (q.t > 0.8 ? HUES.lack : dyed(HUES.paper, [0.55, 0.48, 0.42], lick(sin(q.y * 1.9 + q.a), 0.16, 0.12))), // gaiters, wound round
+  thigh: (q) => dyed([0.14, 0.22, 0.47], HUES.indigo, lick(sin(q.a * 2 + q.y * 0.6), 0.3, 0.3)),
+  trunk(q) {
+    if (q.y < 2.3 && q.y > 1.3) return q.c > 0 && abs(q.x) < 0.85 ? HUES.pale : HUES.ink; // the belt and its buckle
+    // on his chest a black shield with a golden moon. Behind it is his heart
+    const d = q.c > 0 ? hypot(q.x, (q.y - 4.6) * 1.05) : 9;
+    return d < 1.35 ? HUES.pale : d < 2.05 ? HUES.ink : strawy(q.a * 1.6, q.y * 0.62);
+  },
+  skirt: (q) => (q.t > 0.88 ? HUES.thatch : strawy(q.a * 1.75, 3.2 - q.y * 0.7)),
+  plate: (q) => (q.t > 0.9 ? HUES.thatch : strawy(q.z * 0.62 + 20, 4 - q.y * 0.62)),
+  // a black pointed hat with a broad rim of gold
+  head: (q) => (q.y < 2.2 || q.t < 0.49 ? walkerFace(q) : q.t < 0.57 ? HUES.pale : HUES.lack),
+  plume: (q) => dyed(HUES.red, HUES.ivory, soft(0.12, 0.3, q.t)),
+  // a pole, and dark cloth with the full moon on it. Pale cloth would draw the eye away from his face and feet, and it is the sign of a block that fills its flag
+  flag: (q) => (q.t < 0.47 ? HUES.bronze : lick(hypot(q.y - 7.7, q.c * 2.1), 1.15, 0.1) > 0.5 ? HUES.ivory : HUES.red),
+  arm: (q) => (q.t < 0.38 ? strawy(q.a * 1.1, 3 - q.y * 0.7) : [0.17, 0.28, 0.56]),
+  fore: (q) => (q.t < 0.42 ? [0.17, 0.28, 0.56] : q.t > 0.86 ? HUES.gold : HUES.lack),
+  fist: (q) => dyed([0.9, 0.74, 0.58, 0.72], [0.55, 0.36, 0.27, 0.4], lick(sin(q.a * 2), 0.2, 0.15) * soft(0.45, 0.6, q.t)),
+  // the lantern of the watch: warm paper between two black lids
+  lamp: (q) => (q.t < 0.14 || q.t > 0.88 ? HUES.ink : dyed([1, 0.72, 0.26, 1], [0.62, 0.26, 0.06, 0.6], max(lick(sin(q.a * 4), 0.14, 0.08), lick(q.t - 0.5, 0.03, 0.02)))),
+};
 giantKinds.walker = {
   name: 'The Walker',
   count: 3200,
@@ -202,8 +240,9 @@ giantKinds.walker = {
       b[WB.FOOT + s] = {
         ...leg,
         len: 4.4 * S,
-        tilt: 0.9,
+        tilt: 0.6,
         tone: 1,
+        paint: WALKERSKIN.foot,
         skin: sk([
           [0, 0.1, 0.1],
           [0.07, 0.7, 0.55],
@@ -217,7 +256,7 @@ giantKinds.walker = {
         ...leg,
         len: WL.shin * S,
         tone: (t) => (t < 0.72 ? 0.9 : 0.2),
-        dye: (t) => (t > 0.78 && t < 0.86 ? DYE.GOLD : 0), // knee plates
+        paint: WALKERSKIN.shin,
         skin: sk([
           [0, 0.42, 0.45],
           [0.4, 0.6, 0.7, -0.15],
@@ -231,6 +270,7 @@ giantKinds.walker = {
         len: WL.thigh * S,
         up: WB.SHIN + s,
         tone: 0.5,
+        paint: WALKERSKIN.thigh,
         skin: sk([
           [0, 0.6, 0.65],
           [0.4, 0.75, 0.85],
@@ -247,11 +287,7 @@ giantKinds.walker = {
       tilt: (t) => (t > 0.86 ? 1.2 : 0.3),
       // a light belt, dark armour with a light collar
       tone: (t) => (t < 0.2 ? 1 : t < 0.32 ? 0 : t > 0.88 ? 0 : 0.5),
-      // a belt and a collar of gold, and on the chest a golden shield with a black rim: behind it is his heart
-      dye: (t, a, c) => {
-        const d = c > 0 ? hypot(a * 2.6, (t - 0.68) * 6.6) : 9;
-        return d < 1.25 || (t > 0.22 && t < 0.32) || t > 0.92 ? DYE.GOLD : d < 1.95 ? DYE.BLACK : 0;
-      },
+      paint: WALKERSKIN.trunk,
       skin: sk([
         [0, 0.7, 0.6],
         [0.1, 1.3, 1.0],
@@ -274,7 +310,7 @@ giantKinds.walker = {
       head: -1,
       tilt: 0.3,
       tone: (t) => (t > 0.86 ? 0 : 1),
-      dye: (t) => (t > 0.9 ? DYE.GOLD : 0),
+      paint: WALKERSKIN.skirt,
       skin: sk([
         [0, 1.1, 0.9],
         [0.35, 1.6, 1.4],
@@ -304,7 +340,7 @@ giantKinds.walker = {
         [-0.7 * S, 1.66 * S, 1.8 * S],
         [0.7 * S, 1.66 * S, 1.8 * S],
       ],
-      dye: (t, a, c) => (t > 0.55 ? DYE.BLACK : t > 0.49 ? DYE.GOLD : c > 0.1 && t > 0.1 ? DYE.SKIN : DYE.BLACK),
+      paint: WALKERSKIN.head,
       skin: sk([
         [0, 0.65, 0.65],
         // the chin stands out further than the brow: seen from above the face looks up from under the helmet
@@ -328,7 +364,7 @@ giantKinds.walker = {
       up2: WB.HEAD,
       tilt: 0.3,
       tone: 0,
-      dye: DYE.PAPER,
+      paint: WALKERSKIN.plume,
       skin: sk([
         [0, 0.2, 0.2],
         [0.15, 0.28, 0.35],
@@ -348,7 +384,7 @@ giantKinds.walker = {
         at: 0.86,
         tilt: 0.25,
         tone: (t) => (t > 0.82 ? 0 : t > 0.5 && t < 0.58 ? 0 : 1),
-        dye: (t, a, c) => (t > 0.86 ? DYE.GOLD : 0),
+        paint: WALKERSKIN.plate,
         skin: sk([
           [0, 0.3, 0.6],
           [0.3, 0.4, 1.5],
@@ -368,12 +404,7 @@ giantKinds.walker = {
         dense: 0.85,
         tilt: 0.1,
         tone: 0.3,
-        // Dark cloth with a pale ring. Pale cloth would draw the eye away from his face and feet, and it is the sign of a block that fills its flag
-        dye: (t, a, c) => {
-          if (t < 0.45) return DYE.GOLD;
-          const d = hypot((t - 0.72) * 10.5, (c + 0.02) * 2.1);
-          return d > 0.85 && d < 1.6 ? DYE.PAPER : DYE.RED;
-        },
+        paint: WALKERSKIN.flag,
         skin: sk([
           [0, 0.2, 0.2],
           [0.43, 0.16, 0.16],
@@ -393,6 +424,7 @@ giantKinds.walker = {
         head: -1,
         tilt: (t) => (t < 0.3 ? 0.9 : 0.25),
         tone: (t) => (t < 0.34 ? 1 : 0.5),
+        paint: WALKERSKIN.arm,
         skin: sk([
           [0, 0.3, 0.3],
           [0.08, 1.15, 1.15],
@@ -410,7 +442,7 @@ giantKinds.walker = {
         head: -1,
         tilt: 0.25,
         tone: (t) => (t > 0.45 ? 1 : 0.5),
-        dye: (t) => (t > 0.42 && t < 0.52 ? DYE.GOLD : 0),
+        paint: WALKERSKIN.fore,
         skin: sk([
           [0, 0.78, 0.78],
           [0.42, 0.9, 0.9],
@@ -428,7 +460,7 @@ giantKinds.walker = {
         tilt: 0.6,
         tone: 0,
         dense: 1.2,
-        dye: DYE.SKIN,
+        paint: WALKERSKIN.fist,
         skin: sk([
           [0, 0.5, 0.5],
           [0.25, 1.15, 0.95],
@@ -449,6 +481,27 @@ giantKinds.walker = {
         [0.6, 1.4, 1.4],
         [0.9, 0.8, 0.8],
         [1, 0.1, 0.1],
+      ]),
+    };
+    b[WB.LAMP] = {
+      part: 7,
+      len: 2.7 * S,
+      up: WB.TRUNK,
+      up2: WB.TRUNK,
+      at: 0.3,
+      head: -1,
+      tilt: 0.12,
+      dense: 1.7,
+      tone: 0,
+      paint: WALKERSKIN.lamp,
+      skin: sk([
+        [0, 0.3, 0.3],
+        [0.12, 0.62, 0.62],
+        [0.2, 0.95, 0.95],
+        [0.5, 1.15, 1.15],
+        [0.82, 0.95, 0.95],
+        [0.9, 0.6, 0.6],
+        [1, 0.25, 0.25],
       ]),
     };
     return b;
@@ -1055,6 +1108,10 @@ function walkerPose(g, dt) {
   const X = cross(T, Z);
   setBone(g, WB.TRUNK, vAdd(hip, T, -0.7 * S), vAdd(hip, T, (WL.trunk - 0.7) * S), Z);
   setBone(g, WB.SKIRT, vAdd(hip, T, 1.1 * S), vAdd(vAdd(hip, T, -1.6 * S), [0, -1, 0], 0.3 * S), F);
+  // the lantern hangs at his belt and swings against his step
+  const hook = vAdd(vAdd(vAdd(hip, T, 0.9 * S), X, -2.9 * S), Z, 0.9 * S),
+    swing = x[3] * 1.6 + sin(g.t * 1.9) * 0.09;
+  setBone(g, WB.LAMP, hook, vAdd(vAdd(hook, X, (-0.5 - swing) * S), [0, -1, 0], 2.7 * S), F);
   const neck = vAdd(vAdd(hip, T, (WL.trunk - 0.1) * S), Z, 0.4 * S),
     hf = norm([Z[0] * cos(x[6]) + X[0] * sin(x[6]), -x[5] * 0.6, Z[2] * cos(x[6]) + X[2] * sin(x[6])]),
     hu = norm(vAdd(vAdd([0, 0.9, 0], T, 0.5), hf, x[5] * 0.7)),

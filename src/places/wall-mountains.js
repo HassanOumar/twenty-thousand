@@ -84,11 +84,14 @@ void main(){vec3 P=vP,N=normalize(vN);float g,lit=dot(N,uSun)*.5+.5,ink=0.,key=.
   ink=steep*(.16+.95*smoothstep(.47,.66,st+(.55-lit)*.55)*smoothstep(.30,.62,s2+hi*.12)+.40*near*smoothstep(.56,.70,s3)*(1.-lit));
   // after the snow has come down the northern slopes are black rock
   ink+=uBare*smoothstep(-96.,-120.,P.z)*smoothstep(.05,.24,sl)*(.35+.65*smoothstep(.40,.62,st+.12*a.r));
+  // the mountains are cloth over a frame: seams, and stitches on both sides of them
+  float su=(P.x+.35*P.z)/19.,sw=max(fwidth(su)*19.,.05),se=abs(fract(su+.03*sin(P.z*.05))-.5)*19.;ink+=smoothstep(2.,6.,P.y)*(.55*smoothstep(.16+sw,.03,se)+.35*step(.5,fract((P.y+P.z)*.45))*smoothstep(.16+sw,.03,abs(se-.75)));
   // small trees in the folds: fewer towards the field, a lighter side where snow lies on them
   vec2 q=P.xz/vec2(2.1,2.6),i=floor(q);float h=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5);vec2 l=fract(q)-.5-(vec2(h,fract(h*37.))-.5)*.5;float gr=smoothstep(.40,.62,texture(uDet,P.xz/83.).r+.10*(1.-hi));
   float wd=(l.y+.42)*.42*(.72+.28*fract(l.y*5.+.3));vec2 tc=(i+.5)*vec2(2.1,2.6);float te=max(abs(tc.x)-97.,-97.-tc.y);ink+=step(.45+.35*smoothstep(26.,6.,te),h)*step(5.+7.*fract(h*91.),te)*gr*smoothstep(wd+.03,wd-.03,abs(l.x))*step(-.42,l.y)*step(l.y,.34)*smoothstep(27.,14.,P.y)*(1.-uBare*.8)*near*(l.x+.03*sin(l.y*40.)<0.?.62:1.);
   float e=max(abs(P.x)-97.,-97.-P.z);rim=smoothstep(46.,2.,e+(b.r-.5)*26.)*smoothstep(9.,2.,P.y);if(rim>.01){vec3 bl;snowLight(P.xz,texture(uDet,P.xz/7.),texture(uDet,P.xz/53.+.3),rim,1.-.72*uNit,c,ink,bl);}
-  c*=mix(1.,.86+.34*lit,uNit*(1.-rim));}
+  if(rim>.05)c=mix(c,c*uTint,(1.-shad1(P,N))*uShK*.85*rim); // the shadows of the field do not end at its border
+  c*=mix(vec3(1.),mix(vec3(.60,.70,.96),vec3(1.75,1.66,1.48),smoothstep(.60,.95,lit)),uNit*(1.-rim));}
  else{vec2 T=normalize(vec2(-N.z,N.x)+1e-4);float u=dot(P.xz,T),v=P.y*.95,r=floor(v);vec2 e=abs(fract(vec2(u*.62+.5*mod(r,2.),v))-.5);float far=smoothstep(150.,50.,D),jn=smoothstep(.42,.49,max(e.x,e.y));
   if(N.y>.5){ink=.10+.1*a.r;key=.62;}
   else{ink=.26+.50*(1.-lit)+.34*jn*far*(.5+a.b)+.25*smoothstep(.55,.7,b.a);key=.80;ink*=1.-.55*smoothstep(.55,.75,a.b);}

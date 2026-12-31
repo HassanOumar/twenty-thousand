@@ -7,9 +7,9 @@ const capital = (t) => t[0].toUpperCase() + t.slice(1);
 pages.list.shop = {
   make(o) {
     if (o) this.from = o.from;
-    const s = innerHeight < 520 ? 0.5 : clamp(innerHeight / 1080, 0.6, 1.4);
+    const s = phone.size();
     pages.leaf.innerHTML = `<div class="head"><h2>${paper.word('Workshop', Math.round(84 * s), { seed: 3 })}</h2><p class="why">Buy upgrades you keep for every night.</p><p class="dust"><span class="keg"></span><b>${fmt(shop.dust)}<small>gunpowder</small></b></p></div>
-<div class="benches">${PLACES3.map((k) => this.shelf(k)).join('')}${this.brushes()}</div>
+<div class="benches rolls">${PLACES3.map((k) => this.shelf(k)).join('')}${this.brushes()}</div>
 <nav class="turn"><span></span><button class="go" data-do="back">Back</button><button class="go" data-do="things">Try the weapons</button></nav>`;
     pages.leaf.querySelector('.keg').append(thingPic('keg', Math.round(84 * s)));
     for (const e of pages.leaf.querySelectorAll('.brushes .one')) e.prepend(thingPic('brush-' + e.dataset.id, Math.round(96 * s), { ghost: !shop.brushes.own(e.dataset.id) }));
@@ -46,7 +46,7 @@ pages.list.shop = {
       next = l[n],
       can = price !== null && shop.dust >= price;
     return `<div class="bench ${k}" style="--p:${q.col}"><div class="what"><b>${SHELF[k]}</b></div>
-<div class="jars">${l.map((x, i) => `<span class="${i < n ? 'on' : i === n ? 'new' : ''}"></span>`).join('')}<canvas class="plank"></canvas></div>
+<div class="jars">${l.map((x, i) => `<span class="${i < n ? 'on' : i === n ? 'new' : ''}" data-tip="${capital(JAR[x.text] || x.text)}: ${x.now}${i < n ? '' : `, ${fmt(x.price)}`}"></span>`).join('')}<canvas class="plank"></canvas></div>
 <div class="next">${next ? `<p>${capital(JAR[next.text] || next.text)}</p><p class="gets"><s>${next.was}</s><svg viewBox="0 0 40 20"><path d="M2 11c10-3 20-2 32-1M25 3l10 7-9 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${next.now}</b></p>
 <div><button class="go buy ${can ? 'first' : 'not'}" data-do="buy" data-shelf="${k}">${can ? `Buy: ${fmt(price)}` : fmt(price)}</button>` : '<p>Full</p><div>'}${n ? `<button class="go small" data-do="give" data-shelf="${k}">Give back</button>` : ''}</div></div></div>`;
   },
@@ -109,6 +109,7 @@ pages.list.shop = {
         b.classList.remove('no');
         void b.offsetWidth;
         b.classList.add('no');
+        b.textContent = `${fmt(BRUSHES[id].price - shop.dust)} missing`;
         return;
       }
       snd.level?.();
@@ -122,6 +123,7 @@ pages.list.shop = {
         b.classList.remove('no');
         void b.offsetWidth;
         b.classList.add('no');
+        if (shop.price(k) > shop.dust) b.textContent = `${fmt(shop.price(k) - shop.dust)} missing`;
         return;
       }
       snd.level?.();
@@ -130,6 +132,11 @@ pages.list.shop = {
     },
     give(b) {
       const k = b.dataset.shelf;
+      if (!b.classList.contains('sure')) {
+        b.classList.add('sure');
+        b.textContent = `Sure? +${fmt(shop.steps(k)[shop.of(k) - 1].price)}`;
+        return;
+      }
       if (shop.giveBack(k)) pages.list.shop.again(k, 'give');
     },
   },

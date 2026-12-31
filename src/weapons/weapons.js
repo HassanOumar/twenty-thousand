@@ -312,34 +312,45 @@ const WEAPON = {
   },
 };
 let spun = 0; // how far the blades have turned
-// ── Weapons answer the hands: every third blow that hits, every ring round ten or more and every dash right through a blow lets them loose.
+// ── Weapons answer the hands: every third blow that hits (not on one spot), every ring round ten or more and every dash right through a blow lets them loose.
 // Rockets, gong, lightning and wheel fire only then (not more often than `wait`). Those that are always there come to the place
-// and fight for four seconds (zeal 1 to 0); then they only wait beside him: nothing wins by itself. Event: loose { x, z, n } (so many weapons)
+// and fight for three seconds (zeal 1 to 0); then they only wait beside him: whoever stands still has no weapons. Event: loose { x, z, n } (so many weapons)
 let zeal = 0,
   mark = null;
 const keen = () => (zeal > 0 ? 0.5 + 0.7 * zeal : 0); // who does not strike has no weapons
+let nextUp = 0; // whose turn it is at a blow
 function letLoose(x, z, much = 1) {
   const h = hero;
   if (!h.alive || state !== 'play' || vowed('bare')) return;
   let n = 0;
   zeal = max(zeal, much);
   mark = aim(x, z, 6, 24) || [x, z, 0.8]; // where most of them stand near the blow or the ring
+  const mine = Object.keys(WEAPON).filter((k) => L(k) && WEAPON[k].fire),
+    one = much < 1 && mine.length ? mine[nextUp++ % mine.length] : null; // a ring wakes them all, a blow only one of them, in turn
   for (const k in WEAPON) {
     const l = L(k),
       w = WEAPON[k];
-    if (!l || (solo && solo.key !== k)) continue;
+    if (!l || (solo && solo.key !== k) || (one && k !== one)) continue;
     if (w.come) w.come(mark[0], mark[1]);
     if (!w.fire || timers[k] > 0) continue;
-    timers[k] = w.wait(l) * (much < 1 ? 1.4 : 1);
+    timers[k] = w.wait(l) * (much < 1 ? 2 : 1);
     const p = maker.hand ? maker.hand(k) : h,
       go = () => h.alive && by(k, () => w.fire(l, p));
     w.beat ? onBeat(go, w.beat) : go();
     acts(k);
     n++;
   }
-  if (n) emit('loose', { x, z, n });
+  if (n && much > ON_RUN.zeal) emit('loose', { x, z, n });
 }
-on('struck', (s) => s.heavy && s.hits && s.shield === undefined && letLoose(s.x + sin(s.a) * 4, s.z + cos(s.a) * 4, 0.55), 20); // a blow wakes them, only a ring or a dash right through a blow wakes them fully
+// Whoever runs has fireworks round him all the time: one weapon after the other goes off by itself, half as strong as after a blow, and those that are
+// always there fight on. It ends the moment he stands still.
+const ON_RUN = { zeal: 0.35, gap: 0.8, pace: 4.5, stay: 0.9 }; // …, seconds from one to the next, metres a second at least, seconds within four metres at most
+function onTheRun(h, dt) {
+  if (state !== 'play' || !h.going || hypot(h.vx, h.vz) < ON_RUN.pace || roots.t > ON_RUN.stay) return;
+  zeal = max(zeal, ON_RUN.zeal);
+  if (every('onrun', ON_RUN.gap, dt)) letLoose(h.x, h.z, ON_RUN.zeal);
+}
+on('struck', (s) => s.heavy && s.hits && s.shield === undefined && !planted() && letLoose(s.x + sin(s.a) * 4, s.z + cos(s.a) * 4, 0.55), 20); // a blow wakes them, only a ring or a dash right through a blow wakes them fully
 on('ringblast', (b) => !b.soft && b.n >= FAULT.few && letLoose(b.cx, b.cz), 20);
 on('through', () => letLoose(hero.x, hero.z), 20);
 let solo = null; // { key, t }: a thing that was just chosen shows itself alone (weapons/debut.js); everything else holds its fire
@@ -348,7 +359,8 @@ function weapons(dt) {
   if (!h.alive) return;
   if (stepOf('dash')) by('dash', () => stepDash(h));
   if (vowed('bare') || ending.quiet) return stepToys(dt); // quiet: after the very last blow (story/ending-last.js)
-  zeal = max(0, zeal - dt / 4);
+  zeal = max(0, zeal - dt / 3);
+  onTheRun(h, dt);
   spun += dt * (zeal > 0 ? 0.75 + 0.75 * zeal : 0.4);
   for (const k in WEAPON) {
     const l = L(k),
@@ -549,7 +561,7 @@ function stepDragons(l, h, dt) {
     d.seg = seg;
     for (let k = tick % 8; k < seg; k += 8) {
       const p = d.path[k * 3];
-      if (p) zone(p[0], p[2], 1.1, (nd > 1 ? 0.75 : 1.15) * keen() * hot * (k ? 0.6 : 4), k ? 1.6 : 5, k ? 1.5 : 4, p[1]);
+      if (p) zone(p[0], p[2], 1.1, (nd > 1 ? 0.6 : 1) * keen() * hot * (k ? 0.5 : 3.2), k ? 1.6 : 5, k ? 1.5 : 4, p[1]);
     }
     if (tick % 12 === 0) stain(d.x, d.z, 0.9, 'gold', 0.3);
     if (stepOf('dragon') > 1 && every('breath' + q, 1.5, dt)) d.breath = 0.55;
@@ -568,7 +580,7 @@ function breathe(d, dt) {
       p = k ? v : g;
     part(d.x + c, d.y, d.z + s, cos(d.a + w) * rr(11, 17), rr(-1.5, 0.5), sin(d.a + w) * rr(11, 17), rr(0.25, 0.42), rr(0.16, 0.3), 0, 0, 0, p[0] * 4, p[1] * 4, p[2] * 4);
   }
-  if (tick % 6 === 0) cut(d.x + c, d.z + s, d.x + c * 6, d.z + s * 6, 1.3, 24 * hot, 4, 3, d.y);
+  if (tick % 6 === 0) cut(d.x + c, d.z + s, d.x + c * 6, d.z + s * 6, 1.2, 17 * hot, 4, 3, d.y);
   if (tick % 9 === 0) stain(d.x + c * 4, d.z + s * 4, 1.2, 'gold', 0.4);
 }
 // ── a dragon of fire that runs along a way and burns it: { p: [[x, z], …], at: metres so far } ('Dragon road', 'Endless knot')

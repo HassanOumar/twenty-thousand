@@ -1,10 +1,11 @@
-// ───────── the scroll map: all places one after the other on one long painting. The apprentice walks along the line of gunpowder.
+// ───────── the scroll map: all places one after the other on one long painting of the earth cut open (pages/caves.js). The apprentice walks along the line of gunpowder,
+// from cave to cave, and the picture sinks with him.
 const map = (() => {
   // only what is open lies on the scroll, and the next closed place, as an aim
   const ALL = ['today', ...PLACES, 'endless'];
   let WAY = ALL;
-  const AREA = () => (innerHeight < 520 ? 0.72 : 0.8); // so much of the height is painting, the rest is for choosing
-  const LINECOL = { palace: '#e6bd5c', endless: '#e6bd5c', harbour: '#efe3c8' };
+  // so high is the painting, the rest of the page is for choosing. Held upright one place fills the width, and a little of both neighbours is seen
+  const highOf = (h) => (phone.up ? Math.round(min((innerWidth * 1.12) / 1.3, h * 0.29 + clamp(h - 640, 0, 260) * 0.52)) : h * (phone.low ? 0.7 : 0.8));
   const GLYPH = {
     apprentice: (g) => (dot(g, 50, 60, 20), bar(g, [[50, 40], [58, 24], [70, 18]], 7), star4(g, 74, 16, 12)),
     drummer: (g) => (oval(g, 50, 40, 30, 14, 8), bar(g, [[20, 42], [24, 74], [50, 84], [76, 74], [80, 42]], 8), bar(g, [[30, 24], [44, 38]], 7), bar(g, [[72, 20], [58, 38]], 7)),
@@ -73,46 +74,68 @@ const map = (() => {
     open = (id) => id === 'pit' || book.has('place.' + id),
     painted = (id) => id === 'today' || id === 'endless' || !!places[id],
     stateOf = (id) => (!open(id) ? 0 : wonAt(id) || ((id === 'today' || id === 'endless') && save.get('best.' + id + '.kills', 0)) ? 2 : 1);
-  // the way of gunpowder, in scene units, through all scenes
-  const wayY = (u) => 905 + 13 * sin(u * 2.1) + 8 * sin(u * 5.3 + 1);
+  // how high the way is at u, in scene units, u counted in places: flat in the caves, down between them
+  const wayY = (u) => floor(u) * caves.DOWN + caves.floor((u - floor(u)) * scenes.W) + 5 * sin(u * 26);
+  // held upright no words stand on the painting, so it needs less rock above the caves
+  const roof = () => (phone.up ? Math.round(ch * 0.1) : 0);
+  // so much of the earth is seen on each side of the scroll, in scene units
+  let beside = 0;
 
-  function paintScene(c, id, i) {
-    const d = min(paper.dpr(), 2) * min(1, 1300 / cw / 1.0),
+  function canvasFor(c, wide) {
+    const d = min(paper.dpr(), 2) * min(1, 1300 / cw),
       k = (ch / scenes.H) * d,
-      s = stateOf(id);
-    c.width = cw * d;
-    c.height = ch * d;
-    const g = c.getContext('2d');
+      g = c.getContext('2d');
+    c.width = wide * k;
+    c.height = (scenes.H + 2 * caves.PAD) * k;
     g.scale(k, k);
-    scenes.paint(g, id, s);
-    // the line and its ring at this place
-    const u0 = i,
-      seg = (a, b, w, o) => {
-        const p = [];
-        for (let q = 0; q <= 12; q++) {
-          const u = lerp(a, b, q / 12);
-          p.push([u * 1300, wayY(u0 + u), w * (0.8 + 0.4 * brush.n1((u0 + u) * 9))]);
-        }
-        brush.stroke(g, p, o);
+    g.translate(0, caves.PAD);
+    return g;
+  }
+  function paintScene(c, id, i) {
+    const g = canvasFor(c, scenes.W),
+      s = stateOf(id),
+      end = goesOn() ? false : i === WAY.length - 1;
+    caves.place(g, i, id, s, {
+      end,
+      next: i < WAY.length - 1 && stateOf(WAY[i + 1]) > 0,
+      more: id === 'today' ? leaf : null,
+      face: other && i === at ? faceAt(id)?.id : null,
+    });
+    // the line and its ring at this place: red where one can go, only dots where not yet
+    const seg = (a, b, w, o) => {
+      const p = [];
+      for (let q = 0; q <= 12; q++) {
+        const u = lerp(a, b, q / 12);
+        p.push([u * scenes.W, wayY(i + u) - i * caves.DOWN, w * (0.8 + 0.4 * brush.n1((i + u) * 9))]);
+      }
+      brush.stroke(g, p, o);
+    };
+    const RED1 = '#d63a1f',
+      dots = (a, b) => {
+        for (let q = 0; q < 8; q++) seg(a + ((b - a) * (q + 0.2)) / 8, a + ((b - a) * (q + 0.62)) / 8, 8, { col: '#b79a72', dry: 0.2, seed: q });
       };
-    const col = s ? LINECOL[id] || brush.INK : PIGMENT.pale,
-      first = i === 0,
-      last = i === WAY.length - 1;
-    if (s || first) {
-      if (!first) seg(0, 0.43, 11, { col, dry: 0.5, seed: i * 2 + 1 });
-      if (!last) seg(0.57, 1.01, 11, { col: stateOf(WAY[i + 1]) ? col : PIGMENT.pale, dry: 0.5, seed: i * 2 + 2 });
-    } else for (let q = 0; q < 16; q++) if (q !== 7 && q !== 8) seg(q / 16 + 0.012, q / 16 + 0.04, 6, { col, dry: 0.3, seed: q });
-    const cy = wayY(u0 + 0.5) + 4;
-    if (s === 2) brush.wash(g, Array.from({ length: 14 }, (_, q) => [650 + cos((q / 14) * TAU) * 88, cy + sin((q / 14) * TAU) * 30]), { pit: PIGMENT.vermilion, river: PIGMENT.malachite, town: PIGMENT.vermilion, wall: PIGMENT.azurite, harbour: PIGMENT.azurite, palace: PIGMENT.gold, endless: PIGMENT.rose, today: PIGMENT.gold }[id], 0.55, i + 5);
-    brush.stroke(g, Array.from({ length: 22 }, (_, q) => [650 + cos(0.4 + (q / 20.4) * TAU) * 90, cy + sin(0.4 + (q / 20.4) * TAU) * 31, 9 + 4 * sin(q)]), { col, dry: 0.4, seed: i + 9 });
-    if (id === 'today') {
-      const n = new Date();
-      brush.write(g, String(n.getDate()), 548 - brush.width(String(n.getDate()), 210) / 2, 670, 210, { col: s ? brush.RED : PIGMENT.pale, seed: n.getDate() });
-      g.font = '40px "Palatino Linotype", Palatino, "Noto Serif", serif';
-      g.textAlign = 'center';
-      g.fillStyle = s ? brush.INK : PIGMENT.pale;
-      g.fillText(n.toLocaleDateString('en-GB', { month: 'long' }), 548, 392);
+    if (s) seg(0, 0.43, 13, { col: RED1, dry: 0.3, seed: i * 2 + 1 });
+    else dots(0, 0.43);
+    if (!end) i < WAY.length - 1 && stateOf(WAY[i + 1]) ? seg(0.57, 1.01, 13, { col: RED1, dry: 0.3, seed: i * 2 + 2 }) : dots(0.57, 1);
+    const cy = caves.FLOOR + 4,
+      round = (n, a, b, w) => Array.from({ length: n }, (_, q) => [650 + cos(0.4 + (q / (n - 1.6)) * TAU) * a, cy + sin(0.4 + (q / (n - 1.6)) * TAU) * b, w + w * 0.4 * sin(q)]);
+    if (s) {
+      brush.wash(g, round(14, 88, 30, 1), s === 2 ? { pit: PIGMENT.vermilion, river: PIGMENT.malachite, town: PIGMENT.vermilion, wall: PIGMENT.azurite, harbour: PIGMENT.azurite, palace: PIGMENT.gold, endless: PIGMENT.rose, today: PIGMENT.gold }[id] : brush.PAPER, 0.85, i + 5);
     }
+    brush.stroke(g, round(22, 90, 31, 10), { col: s ? (id === 'palace' || id === 'endless' ? PIGMENT.leaf : brush.INK) : '#b79a72', dry: 0.4, seed: i + 9 });
+  }
+  // is there still a place that does not lie on the scroll?
+  const goesOn = () => !WAY.includes('palace');
+  const wonNow = () => Object.fromEntries(PLACES.map((id) => [id, wonAt(id)]));
+  // tonight's date on the leaf of the calendar
+  function leaf(g) {
+    const n = new Date(),
+      s = stateOf('today');
+    brush.write(g, String(n.getDate()), 548 - brush.width(String(n.getDate()), 210) / 2, 670, 210, { col: s ? brush.RED : PIGMENT.pale, seed: n.getDate() });
+    g.font = '40px "Palatino Linotype", Palatino, "Noto Serif", serif';
+    g.textAlign = 'center';
+    g.fillStyle = s ? brush.INK : PIGMENT.pale;
+    g.fillText(n.toLocaleDateString('en-GB', { month: 'long' }), 548, 392);
   }
   const info = (id) => {
     const p = 'best.' + id + (other ? '-' + faceAt(id).id : '') + '.',
@@ -128,7 +151,7 @@ const map = (() => {
   // ── a new player finds only the place, what one brings and the workshop. The rest comes when it is first earned
   const SHOWN = {
     who: () => Object.keys(makers).some((id) => book.has('maker.' + id)),
-    badges: () => book.found > 0,
+    badges: () => book.found > 0 || save.get('sum.nights', 0) > 0,
     book: () => Object.keys(UP).some((k) => book.has('up.' + k)),
   };
   const earned = (id) => SHOWN[id]();
@@ -141,8 +164,9 @@ const map = (() => {
 
   const page = (pages.list.map = {
     make(o) {
+      if (o) this.from = o.from;
       const h = pages.leaf.offsetHeight || innerHeight;
-      ch = h * AREA();
+      ch = highOf(h);
       cw = Math.round(ch * 1.3);
       const shutOne = PLACES.find((id) => !open(id));
       WAY = ALL.filter((id) => open(id) || id === shutOne);
@@ -156,9 +180,15 @@ const map = (() => {
       if (!open(WAY[at])) at = WAY.indexOf('pit');
       other = !!faceAt(WAY[at]) && (o?.other ?? (night.kind === 'night' && !!night.face && night.id === WAY[at]));
       x = at;
-      pages.leaf.innerHTML = `<div class="strip" style="width:${cw * WAY.length}px;height:${ch}px">${WAY.map((id, i) => `<canvas class="scene" data-i="${i}" style="left:${i * cw}px;width:${cw}px;height:${ch}px"></canvas>`).join('')}<canvas class="man"></canvas></div>
-<nav class="tags"><button class="go tag" data-do="shop"><span class="pic keg"></span><span>Workshop<small>${shopWaits() ? '<b>buy now</b>' : fmt(shop.dust)}</small></span></button><button class="go tag" data-do="book" ${earned('book') ? '' : 'hidden'}>${tagPic('book')}<span>Weapon book<small>${recipes.count} of ${recipes.all}</small></span></button><button class="go tag" data-do="badges" ${earned('badges') ? '' : 'hidden'}><span class="pic one"></span><span>Badges<small>${book.found} of ${book.all.length}</small></span></button></nav>
+      // the painting is as wide as the page; what lies left of the first place and right of the last is painted too
+      const k = ch / scenes.H,
+        side = max(0, innerWidth / 2 - cw / 2) + 12,
+        box = (left, i, wide) => `style="left:${left}px;top:${(i * caves.DOWN - caves.PAD) * k}px;width:${wide}px;height:${ch + 2 * caves.PAD * k}px"`;
+      beside = side / k;
+      pages.leaf.innerHTML = `<div class="cut" style="height:${Math.round(ch * 1.035 - roof())}px"><div class="strip" style="top:${-roof()}px;width:${cw * WAY.length}px;height:${ch}px">${WAY.map((id, i) => `<canvas class="scene" data-i="${i}" ${box(i * cw, i, cw)}></canvas>`).join('')}<canvas class="beside" ${box(-side, 0, side + caves.OVER * k)}></canvas><canvas class="beside" ${box(WAY.length * cw, WAY.length, side)}></canvas><canvas class="man"></canvas></div>${phone.up ? '<canvas class="lip up"></canvas>' : ''}<canvas class="lip"></canvas></div>
+<nav class="tags"><button class="go tag" data-do="shop"><span class="pic keg"></span><span>Workshop<small>${shopWaits() ? '<b>buy now</b>' : shop.dust ? fmt(shop.dust) : ''}</small></span></button><button class="go tag" data-do="book" ${earned('book') ? '' : 'hidden'}>${tagPic('book')}<span>Weapon book<small>${recipes.count} of ${recipes.all}</small></span></button><button class="go tag" data-do="badges" ${earned('badges') ? '' : 'hidden'}><span class="pic one"></span><span>Badges<small>${book.found} of ${book.all.length}</small></span></button></nav>
 <nav class="tags right"><button class="go tag" data-do="who">${tagPic('help')}<span>How to play</span></button><button class="go tag" data-do="story" ${nightWon() ? '' : 'hidden'}>${tagPic('story')}<span>Story</span></button><button class="go tag" data-do="art">${tagPic('gallery')}<span>Art</span></button><button class="go tag" data-do="settings">${tagPic('settings')}<span>Settings</span></button></nav>
+<button class="go step" data-do="before" aria-label="the place before"><svg viewBox="0 0 20 34"><path d="M15 4L5 17l10 13"/></svg></button><button class="go step on" data-do="after" aria-label="the next place"><svg viewBox="0 0 20 34"><path d="M5 4l10 13L5 30"/></svg></button>
 <div class="here"><h2></h2><div class="other"></div></div>
 <div class="low"><div class="takes"></div><div class="mid"><p class="line"></p><p class="rec"></p><button class="go first begin" data-do="begin"></button></div><div class="takes r"></div></div>`;
       strip = pages.leaf.querySelector('.strip');
@@ -177,15 +207,25 @@ const map = (() => {
       man.style.width = man.style.height = s + 'px';
       man.s = s;
       man.f = -1;
+      // a finger pushes the painting on to the next place
+      let push = null;
+      strip.addEventListener('pointerdown', (e) => (push = e.pointerType === 'touch' ? [e.clientX, e.clientY] : null));
+      strip.addEventListener('pointerup', (e) => {
+        const d = push ? e.clientX - push[0] : 0;
+        if (abs(d) > 30 && abs(d) > abs(e.clientY - push[1])) walk(at + (d < 0 ? 1 : -1));
+        else push = null;
+      });
       strip.addEventListener('click', (e) => {
+        if (push) return void (push = null);
         const c = e.target.closest('.scene');
         if (!c) return;
         const i = +c.dataset.i;
         i === at ? page.does.begin() : walk(i);
       });
       // first the one in the middle, then the others, one per picture
-      todo = WAY.map((_, i) => i).sort((a, b) => abs(a - at) - abs(b - at));
-      paintNext();
+      todo = [-1, ...WAY.keys(), WAY.length].sort((a, b) => abs(a - at) - abs(b - at));
+      if (caves.ready()) paintNext(); // else the soil comes first, in a picture of its own
+      paintLip();
       fillTakes();
       set(at);
       place2();
@@ -194,6 +234,7 @@ const map = (() => {
       todo = [];
       strip = null;
     },
+    now: () => ({ to: WAY[at], other }),
     tick(dt) {
       if (!strip) return;
       if (todo.length) paintNext();
@@ -239,7 +280,8 @@ const map = (() => {
       if (state === 'title') {
         pages.close();
         openTitle();
-      } else pages.open('settings');
+      } else if (this.from === 'after' && result && !/^(play|pause)$/.test(state)) pages.open('after', result);
+      else pages.open('settings', { from: 'map' });
     },
     does: {
       shop: () => pages.open('shop', { from: 'map' }),
@@ -249,8 +291,11 @@ const map = (() => {
       settings: () => pages.open('settings', { from: 'map' }),
       who: () => pages.open('who', { from: 'map', at: 0 }),
       choice: (b) => pages.open('choice', { what: b.dataset.what, to: WAY[at], other }),
+      before: () => walk(at - 1),
+      after: () => walk(at + 1),
       face() {
         other = !other;
+        if (!todo.includes(at)) todo.unshift(at); // its painting shows the other weather
         snd.turn?.();
         set(at);
         pages.focus(pages.leaf.querySelector('.begin'));
@@ -288,15 +333,33 @@ const map = (() => {
     save.set('last.place', id);
   }
   function paintNext() {
+    if (!caves.ready()) return void caves.ground();
     const i = todo.shift();
     if (i === undefined || !strip) return;
-    const c = strip.querySelector(`[data-i="${i}"]`);
-    paintScene(c, WAY[i], i);
+    const c = strip.querySelector(`[data-i="${i}"]`) || strip.querySelectorAll('.beside')[i < 0 ? 0 : 1];
+    if (i < 0) caves.mouth(canvasFor(c, beside + caves.OVER), beside, wonNow());
+    else if (i === WAY.length) caves.deep(canvasFor(c, beside), i, beside, goesOn());
+    else paintScene(c, WAY[i], i);
     c.classList.add('in');
+  }
+  // the torn edge of the painting does not move with it: below, and held upright above as well
+  function paintLip() {
+    const d = min(paper.dpr(), 2),
+      w = innerWidth,
+      h = Math.round(max(18, ch * 0.075));
+    for (const c of pages.leaf.querySelectorAll('.lip')) {
+      c.width = w * d;
+      c.height = h * d;
+      c.style.height = h + 'px';
+      const g = c.getContext('2d');
+      g.scale(d, d);
+      caves.lip(g, w, h);
+    }
   }
   function walk(i) {
     i = clamp(i, 0, WAY.length - 1);
     if (i === at) return;
+    if (other && !todo.includes(at)) todo.unshift(at);
     at = i;
     other = false;
     snd.turn?.();
@@ -312,13 +375,18 @@ const map = (() => {
       w = pages.leaf.offsetWidth,
       name = placeName(id),
       won = wonAt(id),
-      from = max(a[1] + innerHeight * 0.03, (w - cw) / 2 + innerHeight * 0.04),
-      room = z[0] - from - innerHeight * (won ? 0.11 : 0.03),
-      size = Math.round(min(innerHeight * 0.074, room / brush.width(name, 1)));
-    box.style.left = from + 'px';
-    h.innerHTML = paper.word(name, size, { seed: 3, halo: brush.PAPER, col: open(id) ? brush.INK : PIGMENT.grey });
+      // held upright it has a line of its own; on a short phone held sideways it stands below the tags
+      below = phone.low && z[0] - a[1] < 235,
+      from = phone.up ? 0 : below ? a[0] : max(a[1] + innerHeight * 0.03, (w - cw) / 2 + innerHeight * 0.04),
+      room = phone.up ? w - 90 : below ? 230 : z[0] - from - innerHeight * (won ? 0.16 : 0.075),
+      size = Math.round(min(phone.up ? phone.h * 0.074 : max(30, innerHeight * 0.074), room / brush.width(name, 1)));
+    box.style.left = phone.up ? '' : from + 'px';
+    box.style.top = below ? pages.leaf.querySelector('.tags').offsetHeight + 6 + 'px' : '';
+    h.innerHTML = `<span class="sign">${paper.word(name, size, { seed: 3, col: open(id) ? brush.INK : PIGMENT.soot })}</span>`;
     paper.wordsIn(h);
-    if (won) h.append(paper.seal(Math.round(size * 1.02), (g) => star4(g, 50, 50, 34), { seed: 2 }));
+    if (won) h.firstChild.append(paper.seal(Math.round(size * 0.9), (g) => star4(g, 50, 50, 34), { seed: 2 }));
+    // the name on a strip of paper, for it hangs over the dark earth. Held upright it stands on the page itself
+    if (!phone.up) paper.under(h.firstChild, { seed: 21, tear: 5, col: '#f6ecd2', shadow: 0.4 });
     const f = faceAt(id),
       e = box.querySelector('.other');
     e.innerHTML = '';
@@ -338,51 +406,69 @@ const map = (() => {
       ok = open(id) && painted(id),
       b = pages.leaf.querySelector('.begin');
     heading(id);
+    pages.leaf.querySelectorAll('.step').forEach((e, k) => (e.disabled = !WAY[i + (k ? 1 : -1)]));
     pages.leaf.querySelector('.line').innerHTML = open(id) ? '' : whyShut(id);
     pages.leaf.querySelector('.rec').innerHTML = open(id) && !painted(id) ? 'Not painted yet' : info(id);
     b.classList.toggle('shut', !ok);
     if (b.at !== ok) {
       b.at = ok;
-      b.innerHTML = paper.word(ok ? 'Begin' : 'Not yet', Math.round(clamp(innerHeight * 0.043, 24, 52)), { col: ok ? '#f6ead0' : PIGMENT.grey, seed: 5 });
+      b.innerHTML = paper.word(ok ? 'Begin' : 'Not yet', Math.round(clamp(phone.h * 0.043, 24, 52)), { col: ok ? '#f6ead0' : PIGMENT.grey, seed: 5 });
       paper.wordsIn(b);
       if (!b.querySelector('.under')) paper.under(b, { seed: 12, tear: 5, col: ok ? brush.RED : '#e2d5b8', shadow: ok ? 0.35 : 0 });
     }
   }
   const percent = (w) => Math.round(w * 100) + '%';
-  // what one takes along, in words: who plays, what he starts with, how hard it is. Each opens its own page (pages/choice.js). None before there is a choice
+  // Each of the three buttons comes when there is really something to choose, never before the third night and never two of them in the same night
+  const TAKES = {
+    who: () => earned('who'),
+    bring: () => bringable()?.weapon.length > 1,
+    harder: nightWon,
+  };
+  function takeOpen(what) {
+    const n = save.get('sum.nights', 0);
+    if (!TAKES[what]() || n < 2) return false;
+    if (n > 7 || save.get('takes.' + what, 0)) return true;
+    if (save.get('takes.last', 0) === n) return false;
+    save.set('takes.' + what, n);
+    save.set('takes.last', n);
+    return true;
+  }
+  // what one takes along, in words: who plays, what he starts with, how hard it is. Each opens its own page (pages/choice.js)
   function fillTakes() {
-    const size = Math.round(clamp(innerHeight * 0.066, 32, 80)),
+    const size = Math.round(clamp(phone.h * 0.066, 32, 80)),
       [l, r] = pages.leaf.querySelectorAll('.takes'),
       add = (row, what, head, value, pics) => {
         const b = document.createElement('button');
         b.className = 'go take';
         b.dataset.do = 'choice';
         b.dataset.what = what;
-        b.innerHTML = `<span class="pics"></span><span><small>${head}</small><b>${value}</b></span>`;
+        b.innerHTML = `<span class="pics"></span><span><small>${head}</small><b>${value}</b></span>${save.get('takes.' + what, 0) === save.get('sum.nights', 0) ? '<em>New</em>' : ''}`;
         b.firstChild.append(...pics);
         row.append(b);
         paper.under(b, { seed: what.length * 5, tear: 4, col: '#f8eed6', shadow: 0.25 });
       },
       who = makers[night.maker] || makers.apprentice;
-    if (earned('who')) add(l, 'who', 'Play as', who.name, [paper.seal(size, GLYPH[night.maker] || GLYPH.apprentice, { seed: 9 })]);
-    if (bringable()) {
+    if (takeOpen('who')) add(l, 'who', 'Play as', who.name, [paper.seal(size, GLYPH[night.maker] || GLYPH.apprentice, { seed: 9 })]);
+    if (takeOpen('bring')) {
       const q = { ...lastBrought(), ...night.bring },
         k = [q.ring, q.weapon].filter(Boolean);
       add(l, 'bring', 'Start with', k.map((x) => UP[x].name).join(', ') || 'Nothing', k.map((x) => thingPic(x, size)));
     }
-    if (nightWon()) {
+    if (takeOpen('harder')) {
       const w = mine.reduce((a, v) => a + VOWS[v].worth, 0);
       add(r, 'harder', 'Make it harder', w ? `${mine.length > 1 ? mine.length + ' rules' : VOWS[mine[0]].name}, +${percent(w)} gunpowder` : 'Off', mine.slice(0, 3).map((v) => paper.seal(Math.round(size * 0.8), GLYPH[v], { seed: v.length, col: PIGMENT.indigo, round: true })));
     }
+    pages.leaf.dataset.takes = pages.leaf.querySelectorAll('.take').length;
     pages.dress();
   }
   // moves the paper and the walker
   function place2() {
     if (!strip) return;
     const px0 = (x + 0.5) * cw,
-      sx = pages.leaf.offsetWidth / 2 - px0;
+      sx = pages.leaf.offsetWidth / 2 - px0,
+      sy = (-x * caves.DOWN * ch) / scenes.H;
     strip.sx = sx;
-    strip.style.transform = `translate3d(${sx.toFixed(1)}px,0,0)`;
+    strip.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0)`;
     const f = walkT ? 1 + (floor(walkT) % 2) : 0,
       hop = walkT ? abs(sin(walkT * PI)) * man.s * 0.07 : 0;
     if (f !== man.f) {
@@ -399,7 +485,7 @@ const map = (() => {
       Y = (wayY(at + 0.5) / scenes.H) * ch;
     strip.style.transformOrigin = `${X}px ${Y}px`;
     strip.style.transition = 'transform .85s cubic-bezier(.6,0,.9,.55)';
-    strip.style.transform = `translate3d(${strip.sx}px,${innerHeight * 0.5 - Y}px,0) scale(7)`;
+    strip.style.transform = `translate3d(${strip.sx}px,${innerHeight * 0.5 - Y - strip.offsetTop - strip.parentNode.offsetTop}px,0) scale(7)`;
     const s = strip;
     strip = null; // nobody else moves it now
     pages.root.classList.add('dive');
@@ -469,8 +555,8 @@ const map = (() => {
   on('page', () => {
     // the badge won last
     const won = book.all.filter((q) => book.done(q.id)).sort((a, b) => save.get('book.' + b.id + '.done', 0) - save.get('book.' + a.id + '.done', 0))[0];
-    pages.leaf.querySelector('.pic.keg')?.appendChild(thingPic('keg', Math.round(54 * (innerHeight / 1080)) || 20));
-    pages.leaf.querySelector('.pic.one')?.appendChild(badges.paint(won || book.all[0], Math.round(54 * (innerHeight / 1080)) || 20, won ? 'won' : 'open'));
+    pages.leaf.querySelector('.pic.keg')?.appendChild(thingPic('keg', Math.round(54 * (phone.h / 1080)) || 20));
+    pages.leaf.querySelector('.pic.one')?.appendChild(badges.paint(won || book.all[0], Math.round(54 * (phone.h / 1080)) || 20, won ? 'won' : 'open'));
     for (const c of pages.leaf.querySelectorAll('canvas.pic[data-p]')) {
       const d = paper.dpr(),
         s = c.clientWidth || 44;

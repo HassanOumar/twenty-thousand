@@ -232,6 +232,13 @@ function along(b, s) {
 }
 
 let lift = 0; // 0 to 1: the camera rises to show a great ring
+// A great ring may be looked at in slow motion, but only now and then: every few seconds it feels like a computer that cannot follow
+const SHOWN = { every: 25, pace: 0.55, at: -99, b: null };
+on('reset', () => Object.assign(SHOWN, { at: -99, b: null }));
+function shownSlow(b) {
+  if (SHOWN.b !== b && run - SHOWN.at > SHOWN.every) Object.assign(SHOWN, { at: run, b });
+  return SHOWN.b === b;
+}
 // a ring that has burnt round: everybody in it cracks, the picture holds, then they break from the edge to the middle
 const CRACKS = 0.12,
   FALL = 0.25;
@@ -294,11 +301,14 @@ function stepRings(dt) {
         continue;
       }
     }
-    if (b.great && !b.soft) want = min(1, b.n / 1500 + 0.35);
+    if (b.great && !b.soft) {
+      want = min(1, b.n / 1500 + 0.35);
+      shownSlow(b);
+    }
   }
   cause = null;
   lift += (want - lift) * (1 - exp(-dt * (want > lift ? 9 : 2.2)));
-  if (state === 'play') slow = lift > 0.02 ? lerp(1, 0.4, clamp(lift, 0, 1)) : 1;
+  if (state === 'play') slow = lift > 0.02 && run - SHOWN.at < 2.5 ? lerp(1, SHOWN.pace, clamp(lift, 0, 1)) : 1;
 }
 function ringUp(b) {
   // b.pig: the pigment of this ring by its name; without one they take turns

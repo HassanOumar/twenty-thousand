@@ -36,7 +36,7 @@ on('drawClear', (C) => {
         `uniform vec3 uEye;uniform float uNear;void main(){float i=float(gl_InstanceID)+uNear*5000.;r=vec3(h1(i+.1),h1(i+7.3),h1(i+3.7));float y=fract(r.z*7.-uGo.z*(1.+.9*r.y)/13.)*13.;
  vec2 p=r.xy*2.*uBox.z+uGo.xy*(.7+.6*r.z)+.6*vec2(sin(uGo.z*.9+i),cos(uGo.z*.7+i*1.7));p=uBox.xy+mod(p-uBox.xy,2.*uBox.z)-uBox.z;
  q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float s=(.05+.085*r.x*r.x)*uBox.w*(1.+2.2*uNear);vec3 P=vec3(p.x,y,p.y),f=normalize(uEye-P),X=normalize(cross(vec3(0,1,0),f)),Y=cross(f,X);r.z=smoothstep(0.,1.2,y)*smoothstep(13.,11.,y);if(uNear>.5){P.y=y=8.+y*uBox.w;r.z*=.62;}gl_Position=uVP*vec4(P+(X*q.x+Y*q.y)*s,1);}`,
-      `uniform vec3 uInk,uLite;uniform float uNit;in vec2 q;flat in vec3 r;out vec4 o;void main(){float d=length(q)+.07*sin(atan(q.y,q.x)*5.+r.x*40.);float a=smoothstep(1.,.82,d)*r.z*(.65+.35*r.y);vec3 c=mix(vec3(1.),uLite*1.25,uNit);c=mix(c,mix(uInk,c,.45),smoothstep(.55,.85,d)*.35);o=vec4(c*a,a*.9);}`,
+      `uniform vec3 uInk,uLite;uniform float uNit,uNear;in vec2 q;flat in vec3 r;out vec4 o;void main(){float d=length(q)+.07*(1.-uNear)*sin(atan(q.y,q.x)*5.+r.x*40.);float a=smoothstep(1.,.82-.72*uNear,d)*r.z*(.65+.35*r.y)*(1.-.35*uNear);vec3 c=mix(vec3(1.),uLite*1.25,uNit);c=mix(c,mix(uInk,c,.45),smoothstep(.55,.85,d)*.35*(1.-uNear));o=vec4(c*a,a*.9);}`,
     );
     pFlake.use({ ...u, uNear: 0 });
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (1640 * w.snow * (1 + w.wind)) | 0);

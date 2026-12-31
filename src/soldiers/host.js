@@ -4,19 +4,25 @@
 //   raise(n)      sleeping blocks near the hero get up       theWall({ n })   a whole side of the field comes at once
 //   stepBack(7, 6)   everybody 6 m back for 7 seconds, kneeling      Why a block stands, and when it charges: night/flags.js
 const FIELD = 12.2, // metres from one field of the board to the next: a block of 14 by 14 and a lane of four metres
-  SIDE = 14;
+  SIDE = 14,
+  OFF = 1.7; // so far off the middle of its field a crowd may stand
 let fields = new Map(), // the field [ix, iz] as a number → the block that has it
   fieldOk = new Map(); // can a block stand there at all?
 const fieldNo = (ix, iz) => (ix + 50) * 200 + iz + 50,
   fieldAt = (x) => floor(x / FIELD),
-  middle = (k) => (k + 0.5) * FIELD;
+  middle = (k) => (k + 0.5) * FIELD,
+  // where in its field a crowd stands: nowhere in a row with the others. The lanes between them bend, and are wider here and narrower there
+  askew = (ix, iz) => {
+    const a = sin(ix * 127.1 + iz * 311.7 + dir.askew) * 43758.5,
+      b = sin(ix * 269.5 + iz * 183.3 + dir.askew) * 43758.5;
+    return [middle(ix) + (a - floor(a) - 0.5) * 2 * OFF, middle(iz) + (b - floor(b) - 0.5) * 2 * OFF];
+  };
 function canStand(ix, iz) {
   if (place.flooded?.(middle(ix), middle(iz))) return false; // under water just now (the tide)
   const no = fieldNo(ix, iz);
   let ok = fieldOk.get(no);
   if (ok !== undefined) return ok;
-  const x = middle(ix),
-    z = middle(iz);
+  const [x, z] = askew(ix, iz);
   let bad = 0;
   for (let a = -4; a <= 4; a += 2) for (let b = -4; b <= 4; b += 2) if (solid[clampCell(x + a, z + b)]) bad++;
   ok = abs(x) < HALF - 4.6 && abs(z) < HALF - 4.6 && bad < 2;
@@ -26,7 +32,7 @@ function canStand(ix, iz) {
 on('reset', () => {
   fields = new Map();
   fieldOk = new Map();
-  Object.assign(dir, { mass: 0, awake: 0, coming: 0, back: 0, backT: 0, beatT: 3, wallT: 0, stormT: 7, stormSide: null });
+  Object.assign(dir, { askew: R() * 99, mass: 0, awake: 0, coming: 0, back: 0, backT: 0, beatT: 3, wallT: 0, stormT: 7, stormSide: null });
 });
 on('travelled', () => {
   fields = new Map();
@@ -53,8 +59,7 @@ function stepBack(sec, by = 6) {
 function takeField(f, ix, iz) {
   leaveField(f);
   f.no = fieldNo(ix, iz);
-  f.gx = middle(ix);
-  f.gz = middle(iz);
+  [f.gx, f.gz] = askew(ix, iz);
   fields.set(f.no, f);
 }
 function leaveField(f) {
@@ -73,8 +78,7 @@ function findField(f, x, z, own = 1, reach = 6) {
       const X = ix + a,
         Z = iz + c;
       if (fields.has(fieldNo(X, Z)) || !canStand(X, Z)) continue;
-      const mx = middle(X),
-        mz = middle(Z),
+      const [mx, mz] = askew(X, Z),
         h = hypot(mx - hero.x, mz - hero.z);
       if (h < clear || underGiant(mx, mz)) continue;
       const q = hypot(mx - x, mz - z) + hypot(mx - f.x, mz - f.z) * 0.6 * own;
@@ -112,10 +116,14 @@ DRILL.host = {
         const dx = f.gx - f.x,
           dz = f.gz - f.z,
           l = hypot(dx, dz);
-        if (l > 0.05) {
-          const v = min(l * 5, d > viewR() + 6 ? 6 : f.haste > 0 ? 4.6 : 3.1) * dir.quick;
-          f.x += (dx / l) * v * dt;
-          f.z += (dz / l) * v * dt;
+        if (f.idle > 0) f.idle -= dt;
+        else if (l > 0.05) {
+          const v = min(l * 5, d > viewR() + 6 ? 6 : f.haste > 0 ? 4.8 : 3.6) * dir.quick,
+            w = (f.bend || 0) * min(1, l / 6), // in a bend: straight ahead only at the end
+            c = cos(w),
+            s = sin(w);
+          f.x += ((dx * c + dz * s) / l) * v * dt;
+          f.z += ((dz * c - dx * s) / l) * v * dt;
           f.ph += v * dt * 3;
         } else f.haste = 0;
       }
@@ -145,10 +153,7 @@ DRILL.host = {
         f.z += (dz / (l + 0.01)) * min(f.v, l * 5) * dt;
         f.look = swing(f.look, atan2(dx, dz), 5 * dt);
         f.ph += dt * 16;
-        if (l < 0.3 || f.mt > 7) {
-          f.v = 0;
-          go(f, 1);
-        }
+        if (l < 0.3 || f.mt > 7) stayOn(f);
       }
     }
     f.x = clamp(f.x, 4 - HALF, HALF - 4);
@@ -160,6 +165,19 @@ DRILL.host = {
     }
   },
 };
+// They have run across. As long as the hunt needs men they do not gather again on the other side, they turn round and stay on him; otherwise some of them do
+function stayOn(f) {
+  f.v = 0;
+  go(f, 1);
+  const lack = dir.want - dir.loose;
+  if (lack > f.n * 0.6) return void dissolve(f, 0);
+  const part = clamp(0.25 + lack / 300, 0.15, 0.6);
+  for (let i = nextIn(f.id, -1); i < nA; i = nextIn(f.id, i))
+    if (ty[i] === 0 && i !== f.bearer && (sd[i] * 331) % 1 < part) {
+      pullOut(i);
+      mood[i] = CHASE;
+    }
+}
 on('dissolve', (f) => f.kind === 'host' && leaveField(f));
 // the last block of a lane is broken before it came: its red goes out
 on('dissolve', (f) => {
@@ -174,7 +192,24 @@ function stampOf(f, dt) {
   if (floor(f.ph / PI) !== was && toHero(f) < viewR() + 6)
     for (let k = 0; k < 2; k++) puff(f.x + rr(-4, 4), 0.2, f.z + rr(-4, 4), 0, 0.5, 0, 0.7, 0.7, 0.45, 0.4, 0.36, 0.22);
 }
-// a sleeping block becomes a block of the host. It closes its ranks a little: that opens the lanes.
+// The square of the sleepers becomes a heap: round, with dents and tongues, thick in its middle and thin at its edge, longer than wide. No two are alike.
+// huddle(n) → place(i, u, v): soldier i, who stood at u, v (-1 to 1) in the square of n soldiers, gets his place in it
+function huddle(n) {
+  const k = 4.6 * sqrt(max(0.4, n / 196)),
+    [p1, p2, p3] = [R() * TAU, R() * TAU, R() * TAU],
+    long = rr(0.86, 1.16);
+  return (i, u, v) => {
+    u = clamp(u, -1, 1);
+    v = clamp(v, -1, 1);
+    const X = u * sqrt(1 - (v * v) / 2),
+      Z = v * sqrt(1 - (u * u) / 2),
+      a = atan2(X, Z),
+      r = k * Math.pow(hypot(X, Z), 1.12) * (1 + 0.15 * sin(2 * a + p1) + 0.12 * sin(3 * a + p2) + 0.07 * sin(5 * a + p3)) * (R() < 0.06 ? rr(1.05, 1.25) : 1);
+    ox[i] = clamp(sin(a) * r * long + rr(-0.34, 0.34), -5.6, 5.6);
+    oz[i] = clamp((cos(a) * r) / long + rr(-0.34, 0.34), -5.6, 5.6);
+  };
+}
+// a sleeping block gets up and becomes a crowd of the host
 function hostOf(who, o = {}) {
   if (who.length < 14) return (who.forEach(free), null);
   let x = 0,
@@ -187,9 +222,9 @@ function hostOf(who, o = {}) {
   if (!f) return (who.forEach(free), null);
   let near0 = 1e9;
   for (const i of who) near0 = min(near0, hypot(px[i] - hero.x, pz[i] - hero.z));
+  const put = huddle(who.length);
   for (const i of who) {
-    ox[i] = clamp((px[i] - x) * 0.91, -4.3, 4.3);
-    oz[i] = clamp((pz[i] - z) * 0.91, -4.3, 4.3);
+    put(i, (px[i] - x) / 5, (pz[i] - z) / 5);
     // from the side of the hero they lift their heads one after the other
     aw[i] = -0.1 * max(0, hypot(px[i] - hero.x, pz[i] - hero.z) - near0);
   }
@@ -210,7 +245,11 @@ function raise(n = 1, want = clearing() + 4, mix) {
       if (who.length < 40) return done;
       const s = rows(SIDE, Math.ceil(who.length / SIDE), 0.62, 0.62),
         f = muster('host', who, s, { r: 5.4, wait: 0.5 });
-      if (f) f.haste = 1;
+      if (f) {
+        f.haste = 1;
+        const put = huddle(who.length);
+        for (const i of who) put(i, ox[i] / 4.3, oz[i] / 4.6);
+      }
       done += who.length;
     }
   }
@@ -434,8 +473,9 @@ function stepHost(dt) {
         for (let c = -1; c <= 1; c++) {
           if (!a && !c) continue;
           if (fields.has(fieldNo(ix + a, iz + c)) || !canStand(ix + a, iz + c)) continue;
-          const e = hypot(middle(ix + a) - hero.x, middle(iz + c) - hero.z);
-          if ((e < clear && !(calm && e > d)) || underGiant(middle(ix + a), middle(iz + c))) continue;
+          const [mx, mz] = askew(ix + a, iz + c),
+            e = hypot(mx - hero.x, mz - hero.z);
+          if ((e < clear && !(calm && e > d)) || underGiant(mx, mz)) continue;
           const q = calm && d < clear ? e - d : d - e - (a && c ? 2 : 0);
           if (q > bs) {
             bs = q;
@@ -446,11 +486,12 @@ function stepHost(dt) {
       // arrows in ink: these come nearer, they do not charge
       if (nearer < 3 && toHero(f) < 24 && inView(f.x, f.z) && !calm) {
         nearer++;
-        const x = middle(b[0]),
-          z = middle(b[1]);
+        const [x, z] = askew(b[0], b[1]);
         omen({ x: f.x, z: f.z, a: atan2(x - f.x, z - f.z), len: hypot(x - f.x, z - f.z) + 4, hw: 3.4, dur: 2.2, soft: true });
       }
       if (f.fill || run < dir.hurry) f.haste = 1; // its flag is up: it follows him
+      f.idle = f.haste ? 0 : R() * dir.beatT * 0.7; // not all at once: one sets out, then another
+      f.bend = rr(-0.75, 0.75);
       takeField(f, b[0], b[1]);
       m++;
     }
@@ -484,57 +525,6 @@ function stepOut(n) {
   who.length = n;
   who.forEach(pullOut);
   return who;
-}
-// Leftovers of broken blocks run to the nearest block that has holes and fill them; if there is none, enough of them make a new one.
-function backToRanks(who) {
-  const holes = new Map(),
-    left = [];
-  for (const i of who) {
-    // nobody forms up in the sea
-    if (place.flooded?.(px[i], pz[i], 0)) {
-      mood[i] = CHASE;
-      continue;
-    }
-    let b = null,
-      bs = 34;
-    for (const f of drills) {
-      if (f.kind !== 'host' || f.gone || f.mode > 1 || f.n > 235) continue;
-      const d = hypot(f.x - px[i], f.z - pz[i]) + (toHero(f) < 9 ? 8 : 0);
-      if (d < bs && (holes.get(f) || holes.set(f, holesOf(f)).get(f)).length) {
-        bs = d;
-        b = f;
-      }
-    }
-    if (b) {
-      const [x, z] = holes.get(b).pop();
-      putIn(i, b, x, z);
-      b.n0 = max(b.n0, ++b.n);
-      b.late = 9;
-    } else left.push(i);
-  }
-  if (left.length > 40) {
-    const s = rows(SIDE, Math.ceil(min(left.length, SIDE * SIDE) / SIDE), 0.62, 0.62),
-      // one of them stands with the flag, then the others run to him
-      f = muster('host', left.splice(0, SIDE * SIDE), s, { r: 5.4, wait: 1.6, gather: 1 });
-    if (f) f.late = 9;
-  }
-  // too few and too far from every flag: they come for the hero
-  for (const i of left) mood[i] = CHASE;
-}
-function holesOf(f) {
-  const full = new Uint8Array(SIDE * SIDE),
-    at = (v) => clamp(Math.round(v / 0.62 + (SIDE - 1) / 2), 0, SIDE - 1);
-  for (let i = nextIn(f.id, -1); i < nA; i = nextIn(f.id, i)) full[at(oz[i]) * SIDE + at(ox[i])] = 1;
-  const o = [];
-  for (let k = 0; k < SIDE * SIDE; k++) if (!full[k]) o.push([((k % SIDE) - (SIDE - 1) / 2) * 0.62, (floor(k / SIDE) - (SIDE - 1) / 2) * 0.62]);
-  // full? then round its edge
-  if (o.length < 8)
-    for (let k = 0; k < SIDE; k++) {
-      const a = (k - (SIDE - 1) / 2) * 0.62,
-        e = ((SIDE + 1) / 2) * 0.62;
-      o.unshift([a, e], [a, -e], [e, a], [-e, a]);
-    }
-  return o;
 }
 // he leaves his block, and the block does not count him as lost
 function pullOut(i) {

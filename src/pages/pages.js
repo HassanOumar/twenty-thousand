@@ -2,6 +2,8 @@
 // list.name = { make(arg), slip?, act?(what), tick?(dt), leave?(), back?() }
 //   make fills `leaf`; what is 'left' 'right' 'up' 'down' 'ok' 'back' 'next' 'prev' or a key like 'KeyB'; act returns true when it used it.
 //   Buttons are <button class="go" data-do="name">, their work is in list.name.does.name
+//   On a phone whatever has the class `rolls` is moved by a finger when it is longer than its room (pages/phone.css), and a sign at its lower edge says that it goes on.
+//   now?() gives back what make() needs to make the page once more as it is: when the phone is turned
 const pages = (() => {
   const root = $('#scroll'),
     leaf = $('#leaf'),
@@ -9,7 +11,10 @@ const pages = (() => {
   let at = null,
     since = 0,
     lock = 0,
-    cur = null;
+    cur = null,
+    rolled = 0, // how far the page was moved by the finger
+    wide = 0,
+    turned = 0; // since when the screen has another width
   const now = () => performance.now();
   function open(name, arg, wait = 260) {
     if (!list[name]) return;
@@ -19,6 +24,8 @@ const pages = (() => {
     if (fresh) since = now();
     lock = now() + wait;
     cur = null;
+    rolled = 0;
+    wide = innerWidth;
     leaf.className = name;
     leaf.innerHTML = '';
     root.classList.toggle('slip', !!list[name].slip);
@@ -28,12 +35,35 @@ const pages = (() => {
     void leaf.offsetWidth;
     leaf.style.animation = '';
     root.classList.add('open');
-    if (!cur) focus(leaf.querySelector('.go.first') || leaf.querySelector('.go'));
+    if (!cur) focus(leaf.querySelector('.go.first') || leaf.querySelector('.go'), true);
     emit('page', name);
+    signs();
+  }
+  // what can be moved by the finger just now
+  const roller = () => phone.small && !leaf.querySelector('.large') && [leaf, ...leaf.querySelectorAll('.rolls, .box')].find((e) => e.scrollHeight > e.clientHeight + 6 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+  const hook = document.createElement('i');
+  hook.className = 'goeson';
+  hook.addEventListener('click', () => {
+    const e = roller();
+    e?.scrollBy({ top: e.clientHeight * 0.7, behavior: 'smooth' });
+  });
+  function signs() {
+    const e = at && roller(),
+      goes = !!e && e.scrollTop + e.clientHeight < e.scrollHeight - 8;
+    for (const q of leaf.parentNode.querySelectorAll('.goes')) if (q !== e || !goes) q.classList.remove('goes');
+    if (!hook.parentNode) leaf.after(hook);
+    hook.classList.toggle('on', goes);
+    if (!goes) return;
+    e.classList.add('goes');
+    const r = e.getBoundingClientRect();
+    hook.style.transform = `translate(${(r.left + r.right) / 2}px,${r.bottom}px)`;
   }
   // paints brush words and connects buttons in what was just written into the page
   function dress(e = leaf) {
     paper.wordsIn(e);
+    // made once more in its place, after buying something: it stays where the finger has moved it
+    const box = rolled && e === leaf && roller();
+    if (box) box.scrollTop = rolled;
     for (const b of e.querySelectorAll('[data-do]')) {
       if (b.dressed) continue;
       b.dressed = 1;
@@ -55,15 +85,24 @@ const pages = (() => {
     at = null;
     cur = null;
     root.classList.remove('open');
+    signs();
     emit('page', null);
   }
-  function focus(b) {
+  // `still`: it is only marked, the page does not move there
+  function focus(b, still) {
     if (!b || b === cur) return;
     cur?.classList.remove('sel');
     cur = b;
     b.classList.add('sel');
     if (hasScreen) b.focus({ preventScroll: true });
-    b.closest('.box')?.scrollTo?.({ top: b.offsetTop - 160, behavior: 'smooth' });
+    const box = !still && b.closest(phone.small ? '.rolls, .box' : '.box');
+    if (box && phone.small) {
+      // only as far as needed: the finger that pressed it still lies there
+      const r = box.getBoundingClientRect(),
+        q = b.getBoundingClientRect();
+      if (q.top < r.top) box.scrollTop += q.top - r.top - 12;
+      else if (q.bottom > r.bottom) box.scrollTop += min(q.bottom - r.bottom + 40, q.top - r.top);
+    } else if (box) box.scrollTo?.({ top: b.offsetTop - 160, behavior: 'smooth' });
     list[at]?.seen?.(b);
   }
   // the next button in this direction, by where things are on the screen
@@ -111,6 +150,9 @@ const pages = (() => {
     else if (what === 'back') p.back?.();
     return true;
   }
+  let ticks = 0,
+    small = phone.small;
+  leaf.addEventListener('scroll', (e) => (rolled = e.target.scrollTop), true);
   return {
     list,
     leaf,
@@ -131,8 +173,20 @@ const pages = (() => {
       return !!at && !list[at].slip && now() - since > 620;
     },
     tick(dt) {
-      if (at) list[at].tick?.(dt);
+      if (!at) return;
+      list[at].tick?.(dt);
+      if (++ticks % 12 === 0) signs();
+      // the phone was turned: the same page, made for the new shape. It waits until the turning is over; on a desk the sheet only stretches
+      if (innerWidth === wide || root.classList.contains('dive')) return void (turned = 0);
+      turned ||= now();
+      if (now() - turned < 160) return;
+      turned = 0;
+      wide = innerWidth;
+      if (small || phone.small) open(at, list[at].now?.(), 0);
+      small = phone.small;
     },
+    // another leaf of the same page begins at its top
+    top: () => (rolled = 0),
   };
 })();
 

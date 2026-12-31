@@ -541,6 +541,16 @@ const HOW = {
       if (t > 1.3) for (let k = 0; k < n; k++) littleHeart(g, 75 + (k - (n - 1) / 2) * 24, 26, 0.6 * (1 + 0.16 * sin(t * 9 + k)));
     };
   },
+  // what is used up at once
+  soup(f) {
+    f.paint = (g, t, h) => {
+      for (let k = 0; k < 3; k++) if (t > 0.3 + k * 0.3) littleHeart(g, h[0] + (k - 1) * 22, h[1] - 25 - 3 * sin(t * 5 + k), 0.6);
+    };
+  },
+  salvo(f) {
+    f.bang(0.5, 75, 52, 28, 'vermilion');
+    f.bang(0.95, 75, 52, 50, 'gold');
+  },
 };
 function littleHeart(g, x, y, s) {
   g.save();

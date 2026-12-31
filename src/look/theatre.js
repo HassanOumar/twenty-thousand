@@ -42,6 +42,7 @@ const theatre = (() => {
     pen = [0, 0, 0],
     beat = 0;
   const me = {
+    stamp, // for the shadows (look/draw.js)
     start() {
       t = 0;
       beat = 0;
@@ -96,7 +97,6 @@ const theatre = (() => {
       pen = abs(l(S.line) - l(S.paper)) > 0.3 ? S.line : S.ink;
     }
     pPost.use({ uOpening: open, uFallen: fell, uPen: pen });
-    pActS.use({ uStamp: stamp });
     C.uStamp = stamp;
   });
   return me;

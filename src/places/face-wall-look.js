@@ -14,6 +14,7 @@ const dawnWater = `
   float ix=iceAt(p.y),is=iceAt(p.y+1.)-ix,open=smoothstep(uThaw.w+2.,uThaw.w-2.,abs(p.y-uThaw.x)+(a.r-.5)*6.),hw=uThaw.y,up=0.;
   for(int k=0;k<4;k++){vec4 S=uFlow[k];if(S.w<=0.)continue;float bk=S.x-p.y,in2=smoothstep(-.3,1.6,bk)*smoothstep(S.z,S.z*.35,bk)*S.w;hw=max(hw,mix(uThaw.y,S.y,in2));up=max(up,in2);}
   float di=abs(p.x-ix)/sqrt(1.+is*is)-hw-.5*sin(p.y*.31)-(b.r-.5)*1.4-(a.r-.5)*.3;
+  if(hw>6.)di+=min(1.,(hw-6.)/5.)*(1.1*sin(p.y*.47+sign(p.x-ix)*1.7)+.8*sin(p.y*1.13+2.)+.9+(textureLod(uDet,p/19.,1.).r-.5)*2.4);
   if(open>.01&&di<2.2&&in1>.01){vec2 g=vec2((p.x-ix)/max(1.,hw*.4),p.y);
    float on=smoothstep(.07,-.07,di)*open,n1=texture(uDet,vec2(g.x*.085,g.y*.020-uT*(.10+.10*up))).r,n2=texture(uDet,vec2(g.x*.19+.3,g.y*.046-uT*(.19+.16*up))).b,n3=texture(uDet,vec2(g.x*.34,g.y*.085-uT*.33)).a;
    vec3 wa=mix(mix(vec3(.15,.40,.50),vec3(.030,.085,.165),uNit),mix(vec3(.38,.66,.69),vec3(.10,.22,.33),uNit),smoothstep(.44,.52,n1));

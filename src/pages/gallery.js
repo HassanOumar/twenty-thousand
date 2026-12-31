@@ -100,9 +100,9 @@ const gallery = (() => {
       big = -1;
       const silk = Object.keys(save.get('got.silk', {})),
         now = opt('silk') || '';
-      pages.leaf.innerHTML = `<h2>${paper.word('Paintings', Math.round(clamp(innerHeight * 0.066, 32, 84)), { seed: 3 })}</h2><div class="box wall silk-${now}"></div>
-<nav class="turn">${silk.length ? `<button class="go" data-do="silk">Change the frame</button>` : ''}<button class="go first" data-do="back">Back</button>${Object.keys(save.get('got.mark', {})).length ? `<button class="go mymark" data-do="mark"><span>Your mark: ${MARKS[opt('mark') || ''][0].toLowerCase()}</span></button>` : ''}</nav>`;
-      pages.leaf.querySelector('.mymark')?.append(signed.seal(Math.round(clamp(innerHeight * 0.05, 30, 60))));
+      pages.leaf.innerHTML = `<h2>${paper.word('My paintings', Math.round(clamp(phone.h * 0.066, 32, 84)), { seed: 3 })}</h2><div class="box wall silk-${now}"></div>
+<nav class="turn">${silk.length ? `<button class="go" data-do="silk">Change the frame</button>` : ''}<button class="go first" data-do="back">Back</button>${Object.keys(save.get('got.mark', {})).length ? `<button class="go mymark" data-do="mark"><span>${phone.small ? 'Mark' : `Your mark: ${MARKS[opt('mark') || ''][0].toLowerCase()}`}</span></button>` : ''}</nav>`;
+      pages.leaf.querySelector('.mymark')?.append(signed.seal(Math.round(clamp(phone.h * 0.05, 30, 60))));
       me.all().then((l) => {
         list = l;
         const w = pages.leaf.querySelector('.wall');
@@ -119,11 +119,12 @@ const gallery = (() => {
           })
           .join('');
         pages.dress();
-        pages.focus(w.querySelector('.go'));
+        if (pages.cur?.matches('.first')) pages.focus(w.querySelector('.go')); // unless something else was marked on the way here
         if (o?.at >= 0) page.look(o.at);
       });
     },
     leave: drop,
+    now: () => ({ from: page.from, at: big }),
     look(i) {
       big = clamp(i, 0, list.length - 1);
       const p = list[big];

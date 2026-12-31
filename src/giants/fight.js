@@ -144,8 +144,17 @@ function blowStep(g, dt) {
 }
 function blowLands(g, b) {
   if (hero.alive && (b.B.under ? b.B.under(g, b) : underBlow(b))) blowMeets(g, b, b.hw ? g.x : b.x, b.hw ? g.z : b.z);
+  crushOwn(b);
   b.B.land?.(g, b);
   if (b.through && b.last && g.alive && g.mode !== 'kneel') kneelGiant(g, g.arm || 0, false);
+}
+// He does not look where he strikes: his own men under the blow break. Whoever leads him into the crowd has the way cleared
+function crushOwn(b) {
+  const o = b.sign;
+  if (!o) return;
+  near(o.x, o.z, (o.r || 0) + (o.len || 0) + 1, (i, dx, dz, d) => {
+    if (st[i] === 1 && !ty[i] && inOmen(o, px[i], pz[i], 0)) hurt(i, 1e4, (dx / d) * 9, (dz / d) * 9, 5 + 4 * R());
+  });
 }
 // It reaches the hero, coming from x, z: once in every blow. A dash at the very last moment goes right through (weapons/strike.js, which also gives
 // the embers). Blows that take their time to arrive (the Wheel, the Wave) call this themselves
@@ -314,8 +323,8 @@ function holdBreath(sec) {
   dir.hush = max(dir.hush, sec);
   for (const k in timers) timers[k] = max(timers[k], 0.25);
 }
-const WHITEWAIT = { words: 3, arrow: 8, on: 20 }; // seconds without the last blow: words at the heart; the gold arrow points to it; the army moves again, the heart stays open
-// where a heart is open and the hero is not: he looks elsewhere, or does not know what the white one wants (for the gold arrow, pages/order.js)
+const WHITEWAIT = { words: 3, arrow: 8, on: 20 }; // seconds without the last blow: words at the heart; a mark points to it; the army moves again, the heart stays open
+// where a heart is open and the hero is not: he looks elsewhere, or does not know what the white one wants (for the mark, pages/order.js)
 function heartLead() {
   const g = giants.find((q) => q.alive && q.core && q.heart > 0 && (!q.white || q.waited > WHITEWAIT.arrow));
   return g && hypot(g.core[0] - hero.x, g.core[1] - hero.z) > (g.white ? 4 : 11) ? { x: g.core[0], z: g.core[1], t: 99 } : null;
@@ -441,18 +450,14 @@ heartTakes.at = (h, reach, look) => {
   }
 };
 
-// ── his stage. What this fight does not need leaves it, so that one sees him, his marks and the hero and nothing else: loose soldiers who are not
-// after the hero step back to the rim and look on, jade that has lain for a while flies to the hero, a broken cart sinks into the ground.
-const STAGED = { hunters: 24, jade: 3 }; // so many may hunt the hero on it; seconds jade lies there
+// ── his stage. The horde fights on round him; loose soldiers who are not after the hero step back to the rim and look on, jade that has lain for a while flies to the hero, a broken cart sinks into the ground.
+const STAGED = { jade: 3 }; // seconds jade lies there
 function sweepStage(g, dt) {
   const A = g.arena,
     rim = A.r + 2.5;
   if (tick % 4 === g.no % 4) {
-    let n = 0;
     near(A.x, A.z, rim, (i, dx, dz, d) => {
-      if (st[i] !== 1 || dead[i] || fm[i] || py[i] > 0.3) return;
-      // the first two dozen go on hunting; special ones (archers, riders …) always
-      if (mood[i] === CHASE && (ty[i] || ++n <= STAGED.hunters)) return;
+      if (st[i] !== 1 || dead[i] || fm[i] || py[i] > 0.3 || mood[i] === CHASE) return;
       const x = px[i] - A.x,
         z = pz[i] - A.z,
         l = hypot(x, z) + 0.01,

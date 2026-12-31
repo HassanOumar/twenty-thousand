@@ -116,7 +116,7 @@ on('step', (dt) => {
   if (q.t > HAT.back) hatBack('time');
 }, -11);
 on('reset', () => (hero.hat = null), -60);
-// Where the hat is, for the gold arrow (pages/order.js): with a thief always, for he looks like all the others; on the ground only when it lies outside the picture
+// Where the hat is, for the mark (pages/order.js): with a thief always, for he looks like all the others; on the ground only when it lies outside the picture
 function hatLead() {
   const q = hero.hat;
   if (!q || q.worn || !hero.alive || q.t < T_LEAD) return null;

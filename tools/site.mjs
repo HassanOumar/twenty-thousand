@@ -50,6 +50,12 @@ const about = {
     '<link rel="icon" href="/favicon.ico" sizes="48x48">',
     '<link rel="icon" type="image/svg+xml" href="/icon.svg">',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
+    // an app that can be installed and played offline (tools/pages/public/sw.js). The settings offer it (`installer`, pages/sheets.js); on an iPhone one adds it to the home screen
+    '<link rel="manifest" href="/manifest.webmanifest">',
+    '<meta name="mobile-web-app-capable" content="yes">',
+    '<meta name="apple-mobile-web-app-capable" content="yes">',
+    `<meta name="apple-mobile-web-app-title" content="${NAME}">`,
+    `<script>addEventListener('beforeinstallprompt',(e)=>{e.preventDefault();window.installer=e});addEventListener('appinstalled',()=>{window.installer=null;navigator.storage?.persist?.()});if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>`,
     ...[['type', 'website'], ['site_name', NAME], ['title', TITLE], ['description', TEXT], ['url', HOME], ['image', CARD], ['image:width', 1200], ['image:height', 630], ['image:alt', SEEN]].map(([k, v]) => tag('property', `og:${k}`, v)),
     ...[['card', 'summary_large_image'], ['title', TITLE], ['description', TEXT], ['image', CARD], ['image:alt', SEEN]].map(([k, v]) => tag('name', `twitter:${k}`, v)),
     `<script type="application/ld+json">${JSON.stringify(about)}</script>`,

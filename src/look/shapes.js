@@ -324,41 +324,6 @@ const emperor = (g) => {
   return m.done(g);
 };
 const mE = emperor(iBig);
-const mD = new Mesh()
-  .lathe(
-    [
-      [0.12, -0.44],
-      [0.33, -0.3],
-      [0.44, 0],
-      [0.33, 0.3],
-      [0.12, 0.44],
-    ],
-    10,
-    0,
-    10,
-  )
-  .lathe(
-    [
-      [0.13, -0.46],
-      [0.15, -0.4],
-      [0.13, -0.36],
-    ],
-    8,
-    0,
-    6,
-  )
-  .lathe(
-    [
-      [0.13, 0.36],
-      [0.15, 0.42],
-      [0, 0.46],
-    ],
-    8,
-    0,
-    6,
-  )
-  .box(0, 0.55, -0.05, 0.03, 0.17, 0.2, 0, 6, 0.2)
-  .done(iDrag);
 Mesh.prototype.spike = function (a, b, q, pt, m) {
   const o = this.v.length / 8,
     z = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]),
@@ -373,6 +338,39 @@ Mesh.prototype.spike = function (a, b, q, pt, m) {
   for (let k = 0; k < 5; k++) this.i.push(o + k, o + ((k + 1) % 5), o + 5);
   return this;
 };
+// what stood upright lies down, its top to the front
+Mesh.prototype.lie = function () {
+  for (let k = 0; k < this.v.length; k += 8) for (const o of [k, k + 3]) [this.v[o + 1], this.v[o + 2]] = [-this.v[o + 2], this.v[o + 1]];
+  return this;
+};
+// one length of the dragon: a sleeve of scales that opens towards the tail and lies over the front of the next one, a fin on its back and flames at its sides
+const mD = new Mesh()
+  .lathe(
+    [
+      [0.2, 0.78],
+      [0.37, 0.42],
+      [0.47, -0.1],
+      [0.5, -0.5],
+    ],
+    10,
+    0,
+    10,
+  )
+  .lathe(
+    [
+      [0.5, -0.5],
+      [0.44, -0.64],
+      [0.2, -0.6],
+    ],
+    10,
+    0,
+    3,
+  )
+  .lie()
+  .spike([0, 0.36, 0.2], [0, 0.98, -0.72], 0.15, 0, 6)
+  .spike([0.36, 0.12, -0.1], [0.86, 0.22, -0.95], 0.13, 0, 3)
+  .spike([-0.36, 0.12, -0.1], [-0.86, 0.22, -0.95], 0.13, 0, 3)
+  .done(iDrag);
 const ball = (y, h) => [
   [0, y - h],
   [0.7, y - h * 0.7],

@@ -19,6 +19,9 @@ const load = {
   patience: 1.5, // so many of them before more is tried; grows each time that was too much
   warmed: null, // the place for which warm() has run
   rose: -99, // when more was tried last
+  top: 1, // no more than that is tried for the next `rest` seconds after `fell`: whatever else uses the chip is still there, and each try costs late pictures
+  fell: -999,
+  rest: 30,
   begin() {
     if (gpu.on) return; // the tests measure pass by pass, and only one clock can run
     const X = (this.X ||= gl.getExtension('EXT_disjoint_timer_query_webgl2'));
@@ -40,8 +43,8 @@ const load = {
       if (t > 0 && t < 200) this.ms = this.ms ? this.ms + (t - this.ms) * 0.1 : t;
     }
   },
-  // once per picture; raw = how long the last one took, now in ms
-  tune(raw, now) {
+  // once per picture; raw = how long the last one took, now in ms. busy: programs are being built, so a few late pictures say nothing about the chip
+  tune(raw, now, busy) {
     if (this.fixed !== null) return this.set(this.fixed);
     if (raw > 120) return; // the window was away, or something else stood still
     this.raws.push(raw);
@@ -56,7 +59,8 @@ const load = {
     const late = all.filter((r) => r > this.beat * 1.17).length;
     // All pictures are late by the same time: is that the chip, or does the screen show no more? It is the screen when the chip is done long before.
     // Where the browser does not tell, only when the least there is to paint has not helped either.
-    if (late > 24 && even && free && (this.ms ? this.ms < 12 : !this.q)) {
+    if (busy && late < 9) return;
+    if (late > 24 && even && free && !busy && (this.ms ? this.ms < 12 : !this.q)) {
       this.beat = mid;
       this.set(max(this.q, this.from));
       return;
@@ -66,14 +70,17 @@ const load = {
       if (this.calm || this.rose > 0) this.from = this.q;
       this.rose = -99;
       this.calm = 0;
+      if (t - this.fell > this.rest) this.rest = t - this.fell < this.rest * 3 ? min(240, this.rest * 2) : 30;
+      this.fell = t;
+      this.top = max(0.2, this.q - 0.1);
       // the points are most of the work, so the right size can be worked out
       const fits = this.ms ? this.sizeFor(this.beat * 0.82) : 1;
       this.set(this.q - clamp(this.q - fits, late > 9 ? 0.25 : 0.12, 0.5));
     } else if (late > 1) this.calm = 0;
     else {
       this.calm += all.length / 60;
-      const next = min(1, this.q + 0.1);
-      if (this.q < 1 && this.calm > this.patience && (!this.ms || this.sizeFor(this.beat * 0.9) >= next)) {
+      const next = min(t - this.fell > this.rest ? 1 : this.top, this.q + 0.1);
+      if (this.q < next - 0.001 && this.calm > this.patience && (!this.ms || this.sizeFor(this.beat * 0.9) >= next)) {
         if (t - this.rose > 8) this.patience = max(1.5, this.patience * 0.8);
         this.rose = t;
         this.calm = 0;
@@ -88,8 +95,8 @@ const load = {
   set(q) {
     this.q = q = clamp(q, 0, 1);
     scale = 0.55 + 0.45 * q;
-    detail.nearMen = 150 + 300 * q;
-    detail.farMen = 2000 + 2500 * q;
+    detail.nearMen = 70 + 50 * q; // with 250 nobody sees a difference, and the chip paints twice as many triangles
+    detail.farMen = 1000 + 800 * q;
   },
 };
 // What is dear to make and may come a moment later: chores.push(() => …). One in each picture, from the second one of a place on (engine/clock.js); at the

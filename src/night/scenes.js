@@ -70,8 +70,10 @@ const some = (t, n, o) => asKind(levy(many(o.n || n)), t).forEach(free);
 const SCENE = {
   // the first thing a player sees: a block that sleeps in the open, with the sign "draw round this". Over a hundred: the first ring of a life must feel huge
   lesson(o) {
-    const x = o.x ?? hero.x + 7.5,
-      z = o.z ?? hero.z - 3.2; // here the way round them is free of sleepers
+    // here the way round them is free of sleepers; on a phone held upright they stand above him, where he sees them
+    const up = hasScreen && phone.up,
+      x = o.x ?? hero.x + (up ? 2.2 : 7.5),
+      z = o.z ?? hero.z - (up ? 8.2 : 3.2);
     for (const p of rows(10, 11)) add(x + p[0], z + p[1], 0, false);
     dir.lesson = { x, z, r: 5.5 };
   },
@@ -256,17 +258,18 @@ const SCENE = {
   moment: (o) => place.moment?.(o),
   // the blocks go back and leave a stage, for a giant or for a moment of quiet
   back: (o) => stepBack(o.sec || 7, o.by || 6),
-  // everything draws breath: the blocks go back, loose soldiers run back to the flags
-  breath(o) {
-    stepBack(o.sec || 6, o.by || 5);
-    // the loose ones go back to the flags
-    const who = [];
-    near(hero.x, hero.z, 30, (i) => st[i] === 1 && !fm[i] && ty[i] === 0 && daze[i] <= 0 && who.push(i));
-    backToRanks(who);
-  },
+  // the drums draw breath: no flag fills and no block comes nearer. Whoever hunts him goes on hunting
+  breath: (o) => stepBack(min(o.sec || 5, 5), 0),
 };
+// Figures of the drill ground are rare: the first of a night is one, after it only every second or third. Instead of the others a crowd runs (night/flags.js)
+const PARADE = { wedge: 2, jaws: 2, noose: 2, mill: 3, spiral: 3 };
+on('reset', () => (dir.paraded = {}));
 function scene(what, o = {}) {
   if (typeof what === 'function') return what(o);
+  if (PARADE[what] && state === 'play' && !dir.main) {
+    const n = (dir.paraded[what] = (dir.paraded[what] ?? -1) + 1);
+    if (n % PARADE[what] && rush()) return;
+  }
   if (!SCENE[what]) return console.warn('no such scene: ' + what);
   if (laterOn(what)) {
     // night/meet.js. A side that would come just before the giant stays away
@@ -353,7 +356,7 @@ function cranes(x, z, c) {
 }
 // The Emperor does not come, one goes to him: the blocks make way, cranes show where, and whoever takes his time is driven on by walls from behind.
 // The Emperor sits and never comes. Whoever has gone far away from him while he waits there (or did not follow his light in the last fight) is shown the
-// way after 5 seconds by the gold arrow (pages/order.js) and told after 10, again and again until he goes
+// way after 5 seconds by a mark (pages/order.js) and told after 10, again and again until he goes
 function seatLead() {
   return dir.farT > 5 && dir.boss ? { x: dir.boss.x, z: dir.boss.z + 17, t: 99 } : null;
 }
@@ -371,7 +374,7 @@ function leadOn(dt) {
   const l = dir.lead;
   if (!l) return;
   if (!l.t) stepBack(8, 5);
-  // said again until he goes; the gold arrow (pages/order.js) shows where, and no order calls him elsewhere
+  // said again until he goes; the mark (pages/order.js) shows where, and no order calls him elsewhere
   if ((l.word = (l.word || 0) - dt) <= 0) {
     l.word = 22;
     say('The Emperor waits', 'go to the throne');

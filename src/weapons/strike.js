@@ -16,9 +16,11 @@ const BLOW = [
   ],
   EMBERS = 3,
   ROWGAP = 0.5, // so long after a blow the next one still belongs to the row
+  BREAKS = [5, 5, 12, 16], // so many at most break in one blow, the nearest first: it makes room and lights embers, an army is broken with rings
+  TIRED = 0.4, // seconds after the third blow in which he cannot strike: he runs on, and they close in
   LASTLY = 0.25; // a dash that began so many seconds ago still goes through a blow
 const struck = [];
-const unstrike = () => Object.assign(hero, { leapt: 9, leap: null, ember: 0, blow: null, blowN: 0, blowGap: 0, sinceDash: 9 });
+const unstrike = () => Object.assign(hero, { leapt: 9, leap: null, ember: 0, blow: null, blowN: 0, blowGap: 0, tired: 0, sinceDash: 9 });
 unstrike();
 const heft = (k) => typeof weigh === 'function' && weigh(k); // the picture holds for a moment (weapons/weight.js)
 
@@ -52,7 +54,8 @@ function aimBlow(r) {
 }
 function strike() {
   const h = hero;
-  if (state !== 'play' || !h.alive || h.blow || h.dash > 0 || h.down > 0 || h.thrown > 0 || h.trip > 0) return false;
+  if (!fighting() || !h.alive || h.blow || h.dash > 0 || h.down > 0 || h.thrown > 0 || h.trip > 0) return false;
+  if (h.tired > 0) return false;
   const n = h.blowGap > 0 ? h.blowN % (stepOf('brush') > 2 ? 4 : 3) : 0,
     kind = blowsNow()[n], // weapons/brushes.js: the brush he carries
     runs = stepOf('feet') && n === 0 && h.leapt > 1.8 && hypot(h.vx, h.vz) > 3.5, // 'Great leap'
@@ -135,6 +138,7 @@ function landBlow(b) {
       },
     };
   let hits = 0,
+    left = Math.round(BREAKS[b.n - 1] * (1 + 0.3 * stepOf('brush')) * (1 + shop.adds('hit'))),
     behind = 0,
     flew = 0,
     shield = -1, // the bearer whose shield the brush runs into
@@ -149,29 +153,44 @@ function landBlow(b) {
   });
   by('strike', () => {
     reach(1.2, b.r);
-    near(h.x, h.z, b.r + 1.6, (i, dx, dz, dist) => {
+    const reached = [];
+    near(h.x, h.z, b.r + 1.6, (i, dx, dz, dist) => reached.push([i, dx, dz, dist]));
+    for (const [i, dx, dz, dist] of reached.sort((p, q) => p[3] - q[3])) {
       const d = max(dist, 0.2);
-      if (b.lane ? dx * dirX + dz * dirZ < 0 || abs(dx * dirZ - dz * dirX) > b.lane : (dx * dirX + dz * dirZ) / d < c && d > 0.9) return;
+      if (b.lane ? dx * dirX + dz * dirZ < 0 || abs(dx * dirZ - dz * dirX) > b.lane : (dx * dirX + dz * dirZ) / d < c && d > 0.9) continue;
       const f = b.push * (1.15 - 0.5 * min(1, d / b.r)),
         // away from him and with the brush: the first blow sweeps to the right, the second to the left
         X = (dx / d) * 0.8 + dirZ * b.side * 0.45,
         Z = (dz / d) * 0.8 - dirX * b.side * 0.45;
       if (d > b.r) {
         // the second rank: those in front are thrown into them
-        if (++behind > 26 || st[i] !== 1) return;
+        if (++behind > 12 || st[i] !== 1) continue;
         vx[i] += X * f * 0.55;
         vz[i] += Z * f * 0.55;
-        return stun(i, b.heavy ? 0.7 : 0.35);
+        if (b.heavy) stun(i, 0.4);
+        continue;
       }
-      if (shield >= 0 && d > close - 0.3) return; // behind the shield nobody feels it
+      if (shield >= 0 && d > close - 0.3) continue; // behind the shield nobody feels it
       hits++;
+      if (left < 1 && !ty[i]) {
+        // no more than pushed
+        if (st[i] === 1) {
+          vx[i] += X * f * 0.4;
+          vz[i] += Z * f * 0.4;
+        }
+        continue;
+      }
+      left--;
       // from the side and from behind a shield is no help
       const dmg = (s.dmg * (d < b.r * 0.62 ? 1 : 0.55)) / (bars(i) ? armour(i) * 1.4 : 1);
       // whom it breaks does not fall apart on the spot: he flies into those behind him
-      if (flew < (b.heavy ? 22 : 11) && sendOff(i, dmg, X, Z, b)) return void flew++;
+      if (flew < (b.heavy ? 22 : 11) && sendOff(i, dmg, X, Z, b)) {
+        flew++;
+        continue;
+      }
       hurt(i, dmg, X * f, Z * f, b.up * rr(0.7, 1.3));
       if (!dead[i]) stun(i, b.heavy ? 1.1 : 0.5);
-    });
+    }
     reach();
   });
   if (stepOf('brush')) acts('brush');
@@ -183,10 +202,10 @@ function landBlow(b) {
   const go = b.go * 0.4 + (b.heavy ? (shield < 0 && hits && b.push ? 11 : b.push ? 4 : 0) : 4);
   h.vx += dirX * go;
   h.vz += dirZ * go;
-  // the first pushes the ranks in front half a step back, the second a whole one: so the row climbs to the third
+  // the first pushes those right in front a little back, the second more: so the row climbs to the third
   if (!b.heavy && shield < 0) {
-    const v = b.n > 1 ? 17 : 9;
-    near(h.x + dirX * 3, h.z + dirZ * 3, 3.6, (i, dx, dz) => {
+    const v = b.n > 1 ? 9 : 6;
+    near(h.x + dirX * 2, h.z + dirZ * 2, 2.4, (i, dx, dz) => {
       if (st[i] === 2 || dead[i] || KIND[ty[i]].size > 1.3) return;
       const x = px[i] - h.x,
         z = pz[i] - h.z,
@@ -197,12 +216,11 @@ function landBlow(b) {
       if (more <= 0) return;
       vx[i] += dirX * more;
       vz[i] += dirZ * more;
-      if (st[i]) stun(i, 0.2 + 0.15 * b.n);
     });
     dust(h.x + dirX * 2.6, h.z + dirZ * 2.6, b.n + 1, 0.8);
   }
-  // the third one throws everybody who still stands on his back, the rank behind them, too
-  if (b.heavy && b.push && shield < 0 && typeof knock === 'function') topple(h.x, h.z, b.r + 1.4, 1, b.a, b.half);
+  // the third one throws those who still stand right before him on their backs
+  if (b.heavy && b.push && shield < 0 && typeof knock === 'function') topple(h.x, h.z, b.r * 0.8, 0.6, b.a, b.half * 0.7);
   const broken = kills - before + flew;
   if (hits || behind) b.free = false; // somebody ran into it after all
   // into the air, or against a shield: for a moment he stands there without guard, and the row begins again
@@ -291,7 +309,7 @@ on('step', (dt) => {
 }, -11);
 // ── dominoes: at the third blow the rank falls back onto the one behind it, and that one onto the next, as far as they stand close. The lane they leave
 // is open for a second: he can run through. A gap between two blocks stops it. Event: domino { x, z, k: how many ranks so far, n: how many fell in this one }
-const DOMINO = { far: 13, wide: 1.8, pace: 0.045 }; // metres, metres to each side, seconds for each metre
+const DOMINO = { far: 7, wide: 1.8, pace: 0.045 }; // metres, metres to each side, seconds for each metre
 function dominoes(x, z, a) {
   const X = sin(a),
     Z = cos(a);
@@ -305,7 +323,7 @@ function dominoes(x, z, a) {
       const side = dx * Z - dz * X;
       if (st[i] === 2 || dead[i] || abs(side) > DOMINO.wide || abs(dx * X + dz * Z) > 0.8 || KIND[ty[i]].size > 1.3) return;
       n++;
-      if (low[i] < 0.5) knock(i, X * 5 + Z * side * 1.4, Z * 5 - X * side * 1.4, 1.1);
+      if (low[i] < 0.5) knock(i, X * 5 + Z * side * 1.4, Z * 5 - X * side * 1.4, 0.8);
     });
     if (n < 2) gap++;
     else {
@@ -328,8 +346,9 @@ on('step', (dt) => {
   const h = hero,
     b = h.blow;
   h.sinceDash += dt;
+  h.tired = max(0, h.tired - dt);
   if (!b) return void (h.blowGap = max(0, h.blowGap - dt));
-  if (!h.alive || state !== 'play' || h.dash > 0 || h.down > 0 || h.thrown > 0) return void (h.blow = null); // a dash breaks a blow off at any time
+  if (!h.alive || !fighting() || h.dash > 0 || h.down > 0 || h.thrown > 0) return void (h.blow = null); // a dash breaks a blow off at any time
   b.t += dt;
   if (!b.done && b.t >= b.hit) {
     b.done = true;
@@ -338,6 +357,7 @@ on('step', (dt) => {
   if (b.t >= b.sec) {
     h.blow = null;
     h.blowGap = b.miss || b.free ? 0 : ROWGAP; // blows into empty air do not count in the row
+    if (b.heavy) h.blowGap += h.tired = TIRED;
   }
 }, -12);
 on('reset', unstrike, -60);

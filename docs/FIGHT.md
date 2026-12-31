@@ -10,7 +10,7 @@ A ring alone would be a dull fight: one would run in circles all night. So there
 
 | Verb | Key | What it does | What it gives |
 |---|---|---|---|
-| **Strike** | J or F, left mouse button while running with the keys, short click with the mouse alone, X on the gamepad, a second finger on touch | a blow with the great brush, 3.2 m, 110 degrees, aims by itself at the nearest in front; three in a row, the third is heavy (4.4 m) and throws them off their feet. While striking one is slow (45 %) | every blow that breaks somebody lights an **ember** on the brush, three at most |
+| **Strike** | J or F, left mouse button while running with the keys, short click with the mouse alone, X on the gamepad, a second finger on touch | a blow with the great brush, 3.2 m, 110 degrees, aims by itself at the nearest in front; three in a row, the third is heavy (4.4 m) and throws them off their feet. While striking one is slow (45 %). It breaks only the nearest 5, 5 and 12 (`BREAKS`, a little more with *Great brush* and the workshop) and pushes the others; after the third he cannot strike for 0.4 s: the brush makes room and lights embers, rings break the army | every blow that breaks somebody lights an **ember** on the brush, three at most |
 | **Ring** | run | closes the line, and everything inside breaks that is not guarded; three embers make it **1.5 times as wide and everything inside breaks**, also shields | gives the dash back at once |
 | **Dash** | Space | through a blow in its last 0.25 s = **"Right through"**: time slows for 0.5 s, whoever struck stumbles and is open | all three embers at once |
 
@@ -22,7 +22,7 @@ In the code (weapons/strike.js): `strike()`; `hero.ember` 0 to 3; events `strike
 
 - **A heavy blow throws the hero** (`shoveHero(x, z, metres, seconds, by, damage)`, weapons/weight.js): charge 30 health and 6 m, an arrowhead or two lines that clap together 28, giant 40 and 9 m, arrow or jar 20 and 2 m. The line is torn, he lies for 0.35 s. A touch of the crowd costs little, but the crowd **holds him**: 55 % speed among them, a dash ploughs through. **The body of a giant costs nothing when it touches him**: it pushes him aside; only a blow that was shown in red takes health. Whoever stands in a giant that comes to rest gets out on every side (under the Wave the current of the sea is still).
 - **The hat.** The first heavy blow costs a third less, because it knocks his master's hat off. It flies 7 to 10 m. Without the hat: heavy blows cost one and a half times as much, the picture loses warmth at its edges, the music is muffled. After 6 s a soldier picks it up and runs to the captain with it. It never stays lying inside a block: it rolls out to the nearest free ground. Run over the hat (from 2.3 m) or break the thief: hat back, 10 health, a small blast. It comes back by itself after 35 s, never lost for good.
-- **Pressure** (`dir.press` 0 to 1, night/danger.js) rises from the eighth to the fortieth second without a scratch: the flags fill faster, two charges come from two sides 0.8 s apart, archers aim ahead. Below 25 health: a breath. In every peak the health of a good player falls below half; the breaths are at most 10 s long.
+- **Pressure** (`dir.press` 0 to 1, night/danger.js) rises from the eighth to the fortieth second without a scratch: the flags fill faster, two charges come from two sides 0.8 s apart, archers aim ahead. Below 25 health: a breath. In every peak the health of a good player falls below half; the breaths are 5 s long, and in a breath only the drums rest: whoever hunts him goes on.
 - The aim: an average player wins a new night at the third to sixth try, sees the last giant at the second, and dies because of something they saw too late, never because of something they could not see.
 
 ## 2b. A mistake costs something
@@ -31,13 +31,13 @@ Every verb can be done badly, and one feels it at once: it is seen and heard. Wo
 
 | Mistake | What it costs |
 |---|---|
-| Dash into a standing block or locked shields | one bounces off: thrown back 4 m, 12 health, the dash is gone. A dash goes only through loose soldiers and through *blows* |
+| Dash into a standing block or locked shields | one bounces off: thrown back 4 m, 12 health, the dash is gone. A dash goes only through loose soldiers and through *blows*, and every soldier in the way takes some of it: 5.6 m through a thin crowd, half of that in a thick one, and there he is in the middle of them (`intoCrowd`, weapons/dash.js) |
 | Dash twice without need | the second one is short, and one stumbles 0.4 s at its end |
 | Close a ring round almost nobody (under 10) | the embers go out for nothing, a dull puff, and the brush is dry: no line for 1.5 s |
 | Strike into the air | the brush goes on alone: 0.5 s without guard. The third blow into the air: 0.8 s. With nobody within 6 m it costs nothing and does not slow him |
 | Strike at shields from the front | it bounces, one is open for 0.4 s, and the shield bearer strikes back. It breaks nobody, but the shields reel back a step; whoever stands in the middle of them knocks a lane open where he strikes |
 | Let the line lie where fire walks | lantern bearers light it: the flame runs along the line **to the hero** in about 1.5 s. Close the ring before (then it is a great one), or let go of the line, or it bursts at his feet for 25 health |
-| Let a flag fill | the block charges, and those behind it move up into its place: the space gets smaller |
+| Let a flag fill | the block charges, part of it stays on him, and those behind it move up into its place: the space gets smaller |
 | Miss an order | it happens, and the last giant wears it |
 | Leave the hat | a thief brings it to the captain; while he wears it he strikes harder |
 | Run away for long | the ranks close behind: every 12 s without a blow or a ring the free space shrinks by one row |
@@ -47,11 +47,11 @@ And what is done well pays at once, with the same clearness: Right through, a ri
 
 ## 3. The Emperor's orders
 
-Every 45 to 60 s the Emperor gives **an order**, with his seal, a place, an arrow at the edge of the picture, and a time of 20 to 30 s that runs out. The player can stop it or let it happen. Both are felt.
+Every 60 to 80 s the Emperor gives **an order**: a mark with the picture of a thing stands over that thing, or at the edge of the picture towards it, and a ring closes round the mark in 20 to 30 s. Somebody's first night has none, the next ones bring one kind after the other. The player can stop it or let it happen. Both are felt.
 
 | Order | What one sees | Stopped | Not stopped |
 |---|---|---|---|
-| **Wake them** | a drum tower, the ranks beside it stir with every beat | strike the drum three times: they sleep on, a free great ring | a whole side of the field wakes up at once and comes as a wall |
+| **Wake them** | a drum tower, the ranks beside it stir with every beat | strike the drum three times: they sleep on, a free great ring | the blocks beside it wake one after the other and come; if hardly any are left, that whole side of the field comes as a wall |
 | **Take the colours down** | a cart with a pot of colour rolls to the gate, guards round it | break the cart: a choice at once, free | gone |
 | **Close the circle** | the army draws a ring round **the hero**, red, 10 s | break out where it is thin, or strike its captain | a volley over everything inside, 45 health |
 | one of its own in each place | the clay Emperor of the Pit, the dam of the River, the lanterns of the Town, the beacons of the Wall, the black ship of the Harbour, the lamps of the Hall | the place stays as it is | the place is harder for the rest of the night |
@@ -71,8 +71,8 @@ Every 45 to 60 s the Emperor gives **an order**, with his seal, a place, an arro
 
 The camera does not shake: in the thickest crowd one must still see what happens. Weight comes from time, mass and sound:
 
-- **Time** (`weigh(k)`, weapons/weight.js): the picture holds for 45 ms at a blow that hits, 80 ms at a heavy one, 110 ms at a ring over 100, 180 ms over 400, 120 ms when the hero is hit. After a great one the world comes back over 0.25 s. The camera goes 3 % closer and back, softly.
+- **Time** (`weigh(k)`, weapons/weight.js): the picture never stands still, not even for three pictures: a player takes that for a computer that cannot follow. When a giant strikes the ground or falls, everything runs at half speed for a third of a second and flows on, at most every 3 s. A great ring is shown in slow motion at most every 25 s (`shownSlow`, weapons/ring.js). The camera goes 3 % closer and back, softly, at rings over 100 and when the hero is hit. Only 'Strong heart' stops the world (0.85 s, with a picture of its own).
 - **Mass:** nobody turns into dust at once. In a ring they first **crack** (bright lines in the clay, 0.12 s), then break from the edge to the middle in 0.25 s. Pieces are heavy: they fly low, fall fast, bounce once, stay. Everybody within 4 m outside is thrown on their back for 0.6 s, up to 8 m they duck. A strike pushes the whole front rank back into the second.
 - **Resistance:** a crowd gives way like mud and leaves a furrow. A block that charges makes the ground jump: dust, stones, soldiers in its way fly.
-- **Sound:** a blow has a body (60 to 90 Hz), a crack and a tail of falling clay; before every heavy enemy blow there is a short gap in the music.
+- **Sound:** a blow has a body (60 to 90 Hz), a crack and a tail of falling clay; before every heavy enemy blow the battle goes silent for a moment; the music steps back but never breaks off.
 - **Fewer things at once:** small numbers only for rings over 100, no words for ordinary things.

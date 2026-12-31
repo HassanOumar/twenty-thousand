@@ -84,16 +84,19 @@ on('reset', () => Object.assign(NEW, { at: -99, had: {}, rings: 0, block: 0, hit
 on('heavy', (e) => e.d >= HAT.least && !LIGHT.includes(String(e.by)) && NEW.hits.push(run));
 // Everybody shall live to see the first giant rise. Two heavy blows within 25 s are enough, the third one waits; and the less health he has, the less a touch takes
 const tired = () => rookie() && !NEW.had.giant && NEW.hits.filter((t) => run - t < 25).length > 1;
-// in his first seconds with the giant, until 2:30, a little of it stays. In every other night a little of it holds for the first 75 seconds: the first minute hurts, it does not kill
+// in his first seconds with the giant, until 2:30, a little of it stays. In every other night a little of it holds for the first 75 seconds: the first minute hurts, it does not kill.
+// As long as a night was never won it fades until 2:20, so that one gets to see its first giant and learns what this place does
 const gentle = (d) => {
   if (rooted()) return d; // night/danger.js: who stands still is not saved
   if (rookie() && !NEW.had.giant) return d * clamp((hero.hp - 4) / 40, 0.25, 1);
-  if (night.kind !== 'night' || night.vows.length || run > (rookie() ? 150 : 75)) return d;
-  return d * clamp((hero.hp - 2) / 25, 0.4, 1);
+  if (night.kind !== 'night' || night.vows.length) return d;
+  const least = clamp((hero.hp - 2) / 25, 0.4, 1);
+  if (rookie() || save.get('best.' + night.id + '.won', 0)) return run > (rookie() ? 150 : 75) ? d : d * least;
+  return d * lerp(least, 1, clamp((run - 95) / 45, 0, 1));
 };
 // what the script calls waits until the small giant lies, and a whole side does not run at somebody who has just been hit twice
 const laterOn = (what) => rookie() && !dir.main && ((/^(sweepers|lanterns|wall)$/.test(what) && giantUp()) || (what === 'wall' && tired()));
-// the first way back to health: the gold arrow points at the shrine
+// the first way back to health: a mark points at the shrine
 const shrineLead = () => {
   const q = rookie() && hero.hp < hero.max * 0.75 && goals.find((q) => q.kind === 'shrine' && !q.done);
   return q ? { x: q.x, z: q.z, t: 99 } : null;

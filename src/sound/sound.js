@@ -3,6 +3,7 @@
 //   snd.hit('drumBig', { … })       one note of an instrument, for the music
 const snd = (() => {
   const real = typeof OfflineAudioContext !== 'undefined', // not in Node: there everything here is silent, only the clock runs
+    KEEP = 0.5, // the music never falls below that within a fight
     MOST = 38, // so many notes sound at once; above that the least important one gives way
     RATE = 32000, // the speed of the whole desk. Nothing here is higher than 14 kHz, and everything costs a third less than at 48000
     MEMORY = 48e6, // bytes for sounds that are kept at a second pitch
@@ -185,7 +186,9 @@ const snd = (() => {
     d.whole = g(1); // how loud the night is by now: behind the brake, so that quiet stays quiet
     d.trim.connect(d.whole);
     d.whole.connect(d.ceiling);
-    d.ceiling.connect(c.destination);
+    d.out = g(1); // sound on or off: behind everything, so that no echo is left over
+    d.ceiling.connect(d.out);
+    d.out.connect(c.destination);
     // the room
     d.roomIn = g(1);
     d.room = c.createConvolver();
@@ -271,6 +274,7 @@ const snd = (() => {
     if (typeof opt === 'function') {
       vol.music = clamp((+opt('music') || 0) / 100, 0, 1);
       vol.fx = clamp((+opt('sound') || 0) / 100, 0, 1);
+      muted = !!opt('mute');
     }
     if (!G) return;
     const t = now(),
@@ -281,6 +285,7 @@ const snd = (() => {
       [G.fx, f],
     ])
       for (const n of [s.vol, s.wetVol]) n.gain.setTargetAtTime(v, t, 0.03);
+    G.out.gain.setTargetAtTime(muted ? 0 : 1, t, 0.015);
   }
   const pow2 = (x) => x * x;
 
@@ -441,6 +446,7 @@ const snd = (() => {
     G.whole.gain.value = whole;
     G.music.vol.gain.value = G.music.wetVol.gain.value = pow2(vol.music) * 2.6;
     G.fx.vol.gain.value = G.fx.wetVol.gain.value = pow2(vol.fx) * 1.25;
+    G.out.gain.value = muted ? 0 : 1;
   }
 
   // the sound card is gone (headphones pulled out, the laptop slept) or the browser's sound has failed: a desk that has once failed stays silent, so a new one
@@ -451,7 +457,8 @@ const snd = (() => {
   function context() {
     const C = window.AudioContext || window.webkitAudioContext;
     try {
-      return C && new C({ latencyHint: 'interactive', sampleRate: RATE });
+      // 'interactive' would be a hundredth of a second: on a busy computer the sound card then runs dry every now and then. Nobody hears the difference of 0.02 s
+      return C && new C({ latencyHint: 0.03, sampleRate: RATE });
     } catch (e) {
       return new C(); // a browser that does not allow another speed than the sound card's
     }
@@ -466,7 +473,7 @@ const snd = (() => {
     voices = [];
     loops = {};
     emit('newcard'); // its clock begins at 0 again: whoever has kept a moment of the old one forgets it
-    if (renewed < 6) setTimeout(() => state !== 'pause' && me.start(), rest + 50); // after that only a key or a click asks again
+    if (renewed < 6) setTimeout(() => !hushed() && me.start(), rest + 50); // after that only a key or a click asks again
   }
   const me = {
     get on() {
@@ -530,9 +537,11 @@ const snd = (() => {
         q.s.stop(q.end);
       }
     },
-    // presses the music down and lets it come back: depth 0 to 1 (0 = silence)
-    duck(depth, hold, back, t = now(), quick = 0.008) {
+    // presses the music down and lets it come back: depth 0 to 1. In a fight it always stays audible (KEEP): music that breaks off sounds like a computer that
+    // cannot follow. Only what ends a night, or a moment of the story, may silence it (`all`)
+    duck(depth, hold, back, t = now(), quick = 0.008, all = false) {
       if (!G) return;
+      if (!all) depth = max(depth, KEEP);
       const g = G.duck.gain;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(depth, t, quick);
@@ -566,12 +575,12 @@ const snd = (() => {
     dim(v, soft = 0.1) {
       if (G) for (const q of [G.music.in, G.music.wet]) q.gain.setTargetAtTime(v, now(), soft);
     },
-    // no music and hardly any crowd from t on, for sec seconds
-    gap(t, sec) {
+    // hardly any crowd and a softer music from t on, for sec seconds. music: how much of it stays (0.015 = none)
+    gap(t, sec, music = 0.75) {
       if (!G) return;
       const at = max(t, now());
       for (const [q, v] of [
-        [G.gap.gain, 0.015],
+        [G.gap.gain, music],
         [G.lull.gain, 0.12],
         [G.hollow.gain, 0.12],
       ]) {
@@ -579,11 +588,11 @@ const snd = (() => {
         q.setTargetAtTime(1, max(at + 0.03, t + sec - 0.004), 0.005);
       }
     },
-    // the whole battlefield holds its breath: no music, nothing of the battle; whatever rings out ends, whatever was to begin stays away. Only what begins now on the bus 'front' is
+    // the whole battlefield holds its breath: the music steps back, nothing of the battle; whatever rings out ends, whatever was to begin stays away. Only what begins now on the bus 'front' is
     // heard, the hero's own hand above all. What runs on for long (a flame, a dragging brush) stays with whoever started it
     still(sec, t = now()) {
       if (!G) return;
-      snd.gap(t, sec);
+      snd.gap(t, sec, 0.4);
       const g = G.aside.gain;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(0.03, t, 0.014);
@@ -679,9 +688,10 @@ const snd = (() => {
         renew(ac); // nobody but us closes one; if it happens all the same, it never opens again
       else if (ac.state !== 'running') quietly(ac.resume()); // also after a call on the phone ('interrupted') or when the sound output was pulled out
     },
+    // sound on or off, from any place; it stays so until the next time
     mute() {
-      muted = !muted;
-      volumes();
+      setOpt('mute', !opt('mute'));
+      emit('muted', !!opt('mute'));
     },
     volumes,
     hold(p) {
@@ -700,8 +710,11 @@ const snd = (() => {
   };
   return me;
 })();
+// the pause is silent; only while one sets how loud it shall be one has to hear it
+const hushed = () => state === 'pause' && !(typeof pages === 'object' && pages.at === 'settings');
 if (typeof OfflineAudioContext !== 'undefined') setTimeout(() => snd.warm(), 700);
 // a browser lets a page sound only after the first key or click
-for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => state !== 'pause' && snd.start(), { capture: true });
-document.addEventListener('visibilitychange', () => (document.hidden ? snd.hold(true) : state !== 'pause' && snd.hold(false)));
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => !hushed() && snd.start(), { capture: true });
+document.addEventListener('visibilitychange', () => (document.hidden ? snd.hold(true) : !hushed() && snd.hold(false)));
 on('setting', () => snd.volumes());
+snd.volumes(); // whoever has switched the sound off finds it off

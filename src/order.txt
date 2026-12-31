@@ -16,6 +16,7 @@ places/wall-moment.js
 places/harbour-look.js
 places/harbour-moment.js
 places/harbour-sea.js
+places/palace-drawings.js
 places/palace-look.js
 places/palace-show.js
 places/wall-look.js
@@ -60,6 +61,7 @@ giants/wave.js
 giants/wheel.js
 giants/giant-ink.js
 giants/toys.js
+giants/shown.js
 engine/ways.js
 engine/step.js
 engine/bot.js
@@ -97,6 +99,19 @@ look/ink.js
 look/journey.js
 look/style.js
 weapons/dash.js
+soldiers/kit/kit.js
+soldiers/kit/spear.js
+soldiers/kit/lantern.js
+soldiers/kit/guard.js
+soldiers/kit/shield.js
+soldiers/kit/archer.js
+soldiers/kit/sweeper.js
+soldiers/kit/water.js
+soldiers/kit/drummer.js
+soldiers/kit/rider.js
+soldiers/kit/jar.js
+soldiers/kit/standard.js
+soldiers/kit/captain.js
 soldiers/figure-paint.js
 look/shapes.js
 soldiers/figures.js
@@ -125,6 +140,7 @@ soldiers/pieces.js
 places/things.js
 giants/triumph.js
 places/weather.js
+places/cave.js
 places/traces.js
 look/effects.js
 look/strokes.js
@@ -156,6 +172,7 @@ pages/paper.js
 pages/things.js
 pages/cards.js
 pages/scenes.js
+pages/caves.js
 pages/pages.js
 pages/book.js
 pages/map.js
@@ -165,6 +182,7 @@ pages/gallery.js
 pages/title.js
 pages/badges.js
 pages/marks.js
+pages/gifts.js
 pages/shop.js
 pages/who.js
 pages/end.js
@@ -178,6 +196,8 @@ pages/go-on.js
 engine/hands.js
 story/stage.js
 story/figures.js
+story/near.js
+story/settings.js
 story/opening.js
 story/before.js
 story/after.js

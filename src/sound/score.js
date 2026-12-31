@@ -839,7 +839,8 @@ const score = (() => {
     if (q === 10) snd.hit('ha', { t: t - 0.02, v: 0.2 + 0.06 * L, up: reg(33) - 39, bus: 'men', imp: 6 });
     if (q > 12) strike('M', 0.4 + 0.12 * (q - 12), t);
   }
-  // ── before thousands wake, and before a giant stands up: everything falls silent, then the ranks begin to stamp, horns and drums grow, until the bar line
+  // ── before thousands wake, and before a giant stands up: all voices step back, only one drum and the low bows go on, so that nobody thinks the music has
+  // broken off; then the ranks begin to stamp, horns and drums grow, until the bar line
   function approach(t) {
     const s = 15 / music.bpm,
       left = Math.round((coming.at - beatTime(done)) / s), // sixteenths until it breaks loose
@@ -848,10 +849,14 @@ const score = (() => {
       quiet = coming.giant ? 0.62 : 0.3;
     if (!coming.hum) {
       coming.hum = true;
-      hold('hum', tone(0, 38), { t, v: 0.2, len: left * s, att: 0.8, imp: 9 });
+      hold('hum', tone(0, 38), { t, v: 0.3, len: left * s, att: 0.3, imp: 9 });
       strike('D', 0.7, t);
     }
-    if (p < quiet) return;
+    if (p < quiet) {
+      if (left % 4 === 0) strike('D', left % 8 ? 0.4 : 0.55, t);
+      if (left % 2 === 0) bow(tone(0, 38), { t, v: 0.16, imp: 6 });
+      return;
+    }
     const x = (p - quiet) / (1 - quiet);
     if (!coming.horn) {
       coming.horn = true;
@@ -893,7 +898,7 @@ const score = (() => {
     coming = { from: music.t, at: music.t + wait, giant, bare: o && o.bare };
     if (giant && o && o.main) main = true;
     renew(coming.at, giant && !main ? 'brass' : 'march');
-    snd.leave(0.08);
+    snd.leave(0.55); // slowly: the first drum of what follows is a third of a second away
     snd.hush(0.12, wait - 0.12, wait * (giant ? 0.6 : 0.3));
   }
   // what was announced does not come after all: the stamping and the horns break off at once, and the march is there
@@ -1255,17 +1260,18 @@ const score = (() => {
         at += 480 / music.bpm;
       }
     },
-    // called often: writes the notes of the next quarter of a second
-    ahead(look = 0.25) {
+    // called often: writes the notes of the next third of a second: so long the page may stand still, and the music goes on
+    ahead(look = 0.35) {
       if (!snd.on) return;
       const t = snd.now();
       if (talk) taleMusic.ahead(t + look);
       if (!soundTied) return;
       snd.set(snd.loop(P.air, 'air'), mode === 'title' ? 0.4 : max(0.06, 0.26 - 0.04 * level), 1);
-      for (let guard = 0; guard < 64 && beatTime(done) - soundOff < t + look; guard++) {
+      for (let guard = 0; guard < 64 && beatTime(done) - soundOff < t + look; ) {
         const at = beatTime(done) - soundOff,
           n = done - form;
         if (coming && beatTime(done) > coming.at + 1.5) coming = null; // it never came
+        if (at > t - 0.06) guard++; // what is long over (the sound was off for a while) is only passed by
         if (at > t - 0.06 && !talk && !frozen) {
           if (coming && beatTime(done) < coming.at - 0.03) approach(max(t, at));
           else if (n >= 0) {

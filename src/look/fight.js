@@ -45,6 +45,7 @@ on('reset', () => {
   fight.strokes.length = 0;
   fight.cold = fight.weak = fight.low = fight.thru = fight.dark = 0;
   fight.fall = null;
+  fight.fell = -9;
 });
 // right through a blow: for half a second the world is only paper and ink, gold and the hero keep their colour
 on('through', () => {
@@ -53,11 +54,14 @@ on('through', () => {
 });
 // He is thrown: his red cloth draws the arc in the air, dust marks the line on the ground, and for 0.4 seconds everything round him steps back into the dark
 on('thrown', (t) => {
-  if (t.by !== 'block') fight.fall = { t: 0, sec: t.sec, x: t.x, z: t.z, path: [], dust: 0 };
+  if (t.by === 'block') return;
+  // thrown again and again it would flicker
+  fight.fall = { t: 0, sec: t.sec, x: t.x, z: t.z, path: [], dust: 0, soon: run - (fight.fell ?? -9) < 2.5 };
+  fight.fell = run;
 });
 function heroFalls(dt) {
   const f = fight.fall;
-  fight.dark += clamp((f && f.t < 0.36 ? 1 : 0) - fight.dark, -dt * 4, dt * 14);
+  fight.dark += clamp((f && f.t < 0.36 ? (f.soon ? 0.2 : 0.6) : 0) - fight.dark, -dt * 4, dt * 14);
   if (!f) return;
   f.t += dt;
   if (hero.thrown > 0 && dt > 0) f.path.push([hero.x, 0.95 + (hero.y || 0), hero.z]);

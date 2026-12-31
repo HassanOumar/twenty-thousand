@@ -468,7 +468,7 @@ on(
       const a = s.a + (k - (n - 1) / 2) * 0.36;
       later(0.03 * k, () => by('magnet', () => toy('disc', hero.x, hero.z, { x0: hero.x, z0: hero.z, to: [inside(hero.x + sin(a) * 11), inside(hero.z + cos(a) * 11)], life: 1.1 })));
     }
-    if (stepOf('magnet') > 2) hero.hp = min(hero.max, hero.hp + n * 0.6);
+    if (stepOf('magnet') > 2 && !planted()) hero.hp = min(hero.max, hero.hp + n * 0.6);
   },
   30,
 );

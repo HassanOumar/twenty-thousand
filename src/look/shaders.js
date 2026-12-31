@@ -46,7 +46,7 @@ vec3 sheet(vec2 p,out float g){vec4 a=texture(uDet,p/7.),b=texture(uDet,p/53.+.3
  if(uSheet==4){float s=smoothstep(.74,.80,texture(uDet,p/2.3).b)*smoothstep(.45,.7,b.r+(a.b-.5)*.3);return uPap*(1.+(b.a-.5)*.5)+uLite*s*.55*uGrain;}
  return uPap*(1.+(a.b-.5)*.09*uGrain+(b.a-.5)*.13);}
 // the colour that has soaked into it: a wash that settles in the grain, or flat shapes with a cut edge
-vec3 soaked(vec4 s,vec3 c,float g){float k=clamp(s.a*(.30+1.42*g),0.,1.),w=max(fwidth(s.a),.02);vec3 q=s.rgb/max(s.a,.02);k=mix(k,smoothstep(.42-w,.42+w,s.a)*mix(1.,.34,step(max(q.r,q.b),.30)),uEdge);q*=1.-.20*smoothstep(.55,1.,k)*uWash*(1.-uEdge);
+vec3 soaked(vec4 s,vec3 c,float g){float k=clamp(s.a*(.30+1.42*g),0.,1.),w=max(fwidth(s.a),.02);vec3 q=s.rgb/max(s.a,.02);float soot=uEdge*step(max(q.r,q.b),.30);k=mix(k,smoothstep(.42-w,.42+w,s.a),uEdge);q=mix(q,c*mix(vec3(1.),uTint*uTint,.42),soot*(1.-uNit));k*=1.-.66*soot*uNit;q*=1.-.20*smoothstep(.55,1.,k)*uWash*(1.-uEdge);
  return mix(mix(c,mix(c*q,q,uEdge*.8),k*.95),mix(c,q*(.5+.55*g),k*.75),uNit);}
 vec3 soak(vec2 p,float lod,vec3 c,float g){return soaked(textureLod(uDec,gm(p),lod),c,g);}
 vec3 paper(vec2 p,float lod,out float g){vec3 c=sheet(p,g);return soak(p,lod,c,g);}
@@ -64,15 +64,23 @@ float care(vec2 p){return 1.-smoothstep(.20,.62,length(p-uHero.xz)/uFogD);}`;
 // They still share the cores of the processor. So those that the title does not need are ordered only when it stands (`later`).
 const building = [];
 const canAsk = gl.getExtension('KHR_parallel_shader_compile'); // then `done()` tells without waiting
-// In each picture one program that is there is asked for its places, and two of the later ones are ordered. True when none is left.
+// In each picture one program that is there is asked for its places, and two of the later ones are ordered; a large one only when nothing else is being built,
+// or the picture stands still for seconds. True when none is left.
 function settle() {
+  frameNo++;
   const k = building.findIndex((b) => b.done());
   if (k >= 0) building.splice(k, 1)[0].ready();
-  for (const b of building.filter((q) => !q.ordered()).slice(0, 2)) b.order();
+  const now = building.filter((b) => b.ordered() && !b.done());
+  for (const b of building.filter((q) => !q.ordered()).sort((a, b) => a.turn - b.turn).slice(0, 2)) {
+    if (now.length && (b.large || now.some((q) => q.large))) break;
+    b.order();
+    now.push(b);
+  }
   return !building.length;
 }
 // A picture of the battle waits for no program (`live`, set by `draw`): what it is for stays away until it is there. What is painted once and kept does wait.
 let live = false,
+  frameNo = 0, // counts them
   unseen = false, // the program in use is not there yet
   missing = null; // while a picture is rehearsed: the programs that are not there
 if (hasScreen)
@@ -92,11 +100,12 @@ function rehearse(f) {
   return list;
 }
 // done(): it can be used without waiting; ready(): from now on it can, and this may wait.
-// more.until: another program that paints the same until this one is there. more.later: see above.
+// more.until: another program that paints the same until this one is there. more.later: see above; 2, 3 …: after all others, in this order.
 function prog(vs, fs, { until = null, later = prog.later } = {}) {
   let p = null,
     parts = null,
     u = null, // name -> [place, type]
+    missed = -1, // the picture in which it was not there. It is not used in the rest of it either: half of what it has to know was told to nobody
     shared;
   const order = () => {
     if (p) return;
@@ -139,7 +148,10 @@ function prog(vs, fs, { until = null, later = prog.later } = {}) {
   const o = {
     order,
     ready,
+    large: vs.length + fs.length > 3e4,
+    turn: +later, // the lowest number comes first
     ordered: () => !!p,
+    hurry: () => (o.turn = 0), // the next of the later ones
     get p() {
       order();
       return p;
@@ -147,8 +159,9 @@ function prog(vs, fs, { until = null, later = prog.later } = {}) {
     done: () => !!u || (!!p && (!canAsk || gl.getProgramParameter(p, canAsk.COMPLETION_STATUS_KHR))),
     use(v) {
       if (!u) {
-        if ((live || missing) && !o.done()) {
-          order();
+        if ((live || missing) && ((live && missed === frameNo) || !o.done())) {
+          missed = frameNo;
+          if (!until || !later) order(); // who has somebody to stand in waits for his turn in `settle`
           if (until) return until.use(v);
           if (missing) missing.add(o);
           unseen = true;
@@ -191,8 +204,8 @@ const pDecal = prog(
   `layout(location=0) in vec4 iA;layout(location=1) in vec4 iB;out vec2 c;out vec4 v;flat out float k;void main(){c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;v=iB;k=iA.w;float a=iB.w*6.28;vec2 r=mat2(cos(a),sin(a),-sin(a),cos(a))*c;gl_Position=vec4((iA.xy+r*iA.z)/uHalf,0,1);}`,
   `in vec2 c;in vec4 v;flat in float k;uniform sampler2D uDet;layout(location=0) out vec4 o;layout(location=1) out vec4 e;void main(){float r=length(c);vec4 t=texture(uDet,c*.22+v.w*7.);
  // k above 2: a burnt mark. Rays of soot that end in nothing, crumbs, a little gold leaf: no edge that could mean something
- if(k>1.5){vec2 n=c/(r+1e-3);float ray=texture(uDet,n*.30+v.w*5.+r*.02).b,lob=texture(uDet,n*.10+v.w*3.).r,f=smoothstep(.30+.75*lob+.5*(ray-.45),.05,r+(t.r-.45)*.55);float gr=texture(uDet,c*.9+v.w*3.).b;float m=f*f*smoothstep(.40,.58,t.b*.45+ray*.42+gr*.35+(1.-r)*.16-.08)*(k-2.)*.78;m=mix(m,smoothstep(.12,.16,m)*.7,uEdge);
-  float g=smoothstep(.66,.70,texture(uDet,c*.55+v.w*11.).b)*smoothstep(.9,.4,r)*step(.02,m)*.8;if(m+g<.006)discard;o=vec4(${SCORCH}*m,m);o=o*(1.-g)+vec4(${LEAF}*g,g);e=vec4(0);}
+ if(k>1.5){vec2 n=c/(r+1e-3);float ray=texture(uDet,n*.30+v.w*5.+r*.02).b,lob=texture(uDet,n*.10+v.w*3.).r,f=smoothstep(.30+.75*lob+.5*(ray-.45),.05,r+(t.r-.45)*.55);float gr=texture(uDet,c*.9+v.w*3.).b;float m=f*f*smoothstep(.42,.56,t.r*.30+ray*.62+gr*.12+(1.-r)*.20-.08)*(k-2.)*.66;m=mix(m,smoothstep(.12,.16,m)*.7,uEdge);
+  float g=smoothstep(.69,.73,texture(uDet,c*.55+v.w*11.).b)*smoothstep(.7,.3,r)*step(.02,m)*.8;if(m+g<.006)discard;o=vec4(${SCORCH}*m,m);o=o*(1.-g)+vec4(${LEAF}*g,g);e=vec4(0);}
  else if(k>0.){vec2 n=c/(r+1e-3);float lob=texture(uDet,n*.11+v.w*5.).r,sp=texture(uDet,n*.42+v.w*3.).b;float R=.50+.75*(lob-.45)+.30*(t.r-.5)+.30*pow(max(sp-.45,0.)*2.2,2.);R=min(R,.93);
   float in1=smoothstep(R,R-.07,r),rim=smoothstep(R-.20,R-.03,r);float m=in1*(.50+.45*rim+.5*(t.r-.45));
   for(int i=0;i<6;i++){float f=float(i),q=fract(sin(v.w*91.+f*17.3)*437.5),w=fract(q*13.7);vec2 p=vec2(cos(q*6.28+f),sin(q*6.28+f))*(.62+.34*w);m=max(m,smoothstep(.055*(1.2-w)+.012,.02*(1.2-w),length(c-p))*.85);}
@@ -219,11 +232,11 @@ function worldProg({ glsl = '', ground = '', wall = '' }) {
 }
 const makeWorld = (glsl, ground, wall) =>
   prog(
-    `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aM;uniform mat4 uVP;out vec3 vP,vN;flat out float vM;void main(){vP=aP;vN=aN;vM=aM.y;gl_Position=uVP*vec4(aP,1);}`,
+    `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aM;uniform mat4 uVP;out vec3 vP,vN;out float vU;flat out float vM;void main(){vP=aP;vN=aN;vM=aM.y;vU=aM.x;gl_Position=uVP*vec4(aP,1);}`,
     LIT +
       PAINT +
       REMAINS_PAINT +
-      `uniform vec4 uMat[8];
+      `uniform vec4 uMat[8];in float vU; // on a roof: metres along the eaves (places/place-tools.js)
 ${glsl}
 void ground(vec2 p,float in1,vec4 a,vec4 b,vec4 w,float g,inout Paint f){${ground}
 }
@@ -256,9 +269,9 @@ void main(){float t=uTT-iA.w,L=iB.w;c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;t
 // fire by day is wet pigment, by night it is light
 vec3 dy(vec3 c){float m=max(c.r,max(c.g,c.b));c/=max(m,1e-3);float s=1.-min(c.r,min(c.g,c.b));c=mix(vec3(.94,.62,.16),c,smoothstep(.2,.55,s));return c*vec3(.88,.80,.78)+vec3(.0,.02,.02);}
 void put(vec3 h,float a,float n){o=mix(vec4(dy(h)*a,a),vec4(h*n,n*.45*step(.001,n)),uNit);}
-void main(){float T=ty.x,r=length(c);if(T==0.){float a=max(0.,1.-abs(c.x))*max(0.,1.-max(0.,abs(c.y)-.4)*1.6);float d=smoothstep(.12,.42,a)*(1.-smoothstep(.7,1.,q));a*=a;put(col.rgb,d*.95,a*(1.-q)*.55);}
+void main(){float T=ty.x,r=length(c);if(T==0.){float a=max(0.,1.-abs(c.x)/mix(.22,1.,smoothstep(-1.,.75,c.y)))*max(0.,1.-max(0.,abs(c.y)-.4)*1.6);float d=smoothstep(.12,.42,a)*(1.-smoothstep(.7,1.,q));a*=a;put(col.rgb,d*.95,a*(1.-q)*.55);}
  // smoke: ink let into water. It curls, is darkest at its front, and inside only a veil is left
- else if(T==1.||T==8.){const vec3 veil=vec3(.80,.86,.74);vec2 u=c+(texture(uDet,c*.10+ty.y*5.+q*.03).ra-.46)*(.7+.9*q);float n=texture(uDet,u*.19+ty.y*3.).r,f=smoothstep(.98,.40,length(u)*.95+(n-.45)*1.5+.12*q)*smoothstep(1.,.78,r),e=f*(1.-f)*4.;float a=(f*mix(.75,.30,q)+e*.55)*(1.-q)*min(1.,q*9.)*ty.y;if(T==8.){a=min(a*1.1,.8);vec3 k=mix(mix(col.rgb,veil,(.12+.40*q)*(1.-.7*uNit)),col.rgb*.75,e*.8);o=vec4(mix(k,k*1.35+.03,uNit)*a,a);}else o=vec4(col.rgb*a,a)*.60;}
+ else if(T==1.||T==8.){const vec3 veil=vec3(.80,.86,.74);vec2 u=c+(texture(uDet,c*.10+ty.y*5.+q*.03).ra-.46)*(.7+.9*q);float n=texture(uDet,u*.19+ty.y*3.).r,f=smoothstep(.98,.40,length(u)*.95+(n-.45)*1.5+.12*q)*smoothstep(1.,.78,r),e=f*(1.-f)*4.;float a=(f*mix(.75,.30,q)+e*.55)*(1.-q)*min(1.,q*9.)*ty.y;if(T==8.){a=min(a*1.1,.8);vec3 k=mix(mix(col.rgb,veil,(.12+.40*q)*(1.-.7*uNit)),col.rgb*.75,e*.8);o=vec4(mix(k,k*1.35+.03,uNit)*a,a);}else{float y=smoothstep(.30,.52,f+(texture(uDet,c*.42+ty.y*9.).b-.5)*.55)*smoothstep(1.,.86,r)*(1.-q)*min(1.,q*9.)*ty.y;a=mix(y*(.42+.50*e),a,uNit);o=vec4(col.rgb*a,a)*.60;}}
  else if(T==2.){float n=texture(uDet,c*.2+ty.y*3.).r;float a=smoothstep(.62,.40,r+(n-.45)*.7)*(1.-q);float g=max(exp(-r*r*5.)-.0067,0.)*(1.-q);put(col.rgb,a*.5,g*(1.-q)*.8);}
  else if(T==3.){float an=atan(c.y,c.x)/6.2832+.5,A=fract(an+ty.y);float n=texture(uDet,vec2(A*.55,r*1.9+ty.y)).b,e=texture(uDet,c*.31+ty.y).r;float w=mix(.17,.05,A);float a=smoothstep(1.-w*1.7,1.-w,r+(e-.5)*.05)*smoothstep(1.,.965,r)*smoothstep(.0,.05,A)*smoothstep(1.,.93,A);a*=1.-smoothstep(.62-.35*A-.25*q,.75-.35*A-.25*q,n);a*=1.-q*q;put(col.rgb,a*.9,a*.5);}
  else if(T==4.){float a=1.-abs(c.x);float k=(1.-q)*(1.-q);o=mix(vec4(vec3(.12,.18,.40)*smoothstep(.2,.6,a)*k,smoothstep(.2,.6,a)*k),vec4(mix(col.rgb,vec3(9),a*a*a)*a*k*.7,0),uNit);}

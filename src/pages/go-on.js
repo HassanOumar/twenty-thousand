@@ -10,7 +10,7 @@ if (hasScreen) {
   // or clicked; with keys it is only shown when the scene is a long one
   const soft = () => stage.on && stage.soft,
     showing = () =>
-      (stage.on && (!stage.soft || /touch|mouse/.test(hands.last) || (hands.last !== 'pad' && tales[stage.name].len > 6))) ||
+      (stage.on && !stage.leaving && (!stage.soft || /touch|mouse/.test(hands.last) || (hands.last !== 'pad' && tales[stage.name].len > 6))) ||
       (endNow && typeof endNow.skip === 'function');
   for (const n of ['pointerdown', 'touchstart'])
     slip.addEventListener(

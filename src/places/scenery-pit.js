@@ -569,7 +569,46 @@ function pitScene() {
     if (z > H) continue; // nothing stands between the eye and the field
     mountain(s, x, z, 3.6 + s.rnd() * 3.4 + (k % 3), 13 + s.rnd() * 8 + (k % 3) * 2.5, k * 1.7);
   }
+  // in the south only their tops look out of the mist, low, so that nothing stands between the eye and the field
+  for (let k = 0; k < 24; k++) {
+    const x = ((k + 0.5) / 24) * 2 * (H + 14) - H - 14 + rrs(s, 2.5),
+      z = H + 11 + (k % 3) * 7 + s.rnd() * 3;
+    mountain(s, x, z, 3 + s.rnd() * 3 + (k % 3), 13.4 + s.rnd() * 1.6 + (k % 3) * 0.7, k * 2.3);
+  }
+  // three of them have a hermit's house on top; its lamp burns all night
+  for (const [x, z, r, h, k] of [[-H - 11, 12, 6.5, 19, 1.15], [H + 12, -22, 6, 20, 1.05], [17, H + 14, 5.5, 14.6, 1]]) hermitage(s, x, z, r, h, k); // prettier-ignore
+  // the potters have put new heads on the walls to dry, in rows; one always looks the other way
+  [3, 6, 9, 12, 15, 18].forEach((n, j) => {
+    const w = pitWalls[n];
+    if (w) headsToDry(s, w, j);
+  });
   return s.done();
+}
+function hermitage(s, x, z, r, h, k) {
+  mountain(s, x, z, r, h, x);
+  s.begin();
+  s.at(x, h - 11.6, z, 0.3, () => {
+    dry(s, P_STONE, 0.4).box(0, 0.2, 0, 1.5 * k, 0.5, 1.3 * k, 0.9);
+    dry(s, P_WOOD, 0.5).box(0, 1.2 * k, 0, 1.05 * k, 0.75 * k, 0.85 * k);
+    dry(s, P_LAMP, 0.4).box(0, 1.15 * k, 0.86 * k, 0.42 * k, 0.42 * k, 0.04);
+    dry(s, P_BARK, 0.6);
+    hipRoof(s, 1.1 * k, 0.9 * k, 1.9 * k, 0.9 * k, 0.7 * k, 0.4 * k);
+  });
+  oldPine(s, x + 1.7 * k, h - 12.6, z + 0.6, 0, 0.7 * k, 0.6);
+}
+function headsToDry(s, [x, z, l, h, up], j) {
+  const n = 5,
+    along = (t) => (up ? [x, z + t] : [x + t, z]),
+    at = (s.rnd() - 0.5) * max(0, l - 4);
+  s.begin();
+  for (let k = 0; k < n; k++) {
+    const [X, Z] = along(at + (k - 2) * 1.05);
+    s.at(X, h + 0.02, Z, k === (j * 2 + 1) % n ? PI * 0.8 : rrs(s, 0.2), () => {
+      dry(s, P_CLAY, 0.2 + 0.1 * k).lathe([[0.2, -0.3], [0.19, 0.12], [0.31, 0.28], [0.35, 0.52], [0.28, 0.78], [0, 0.88]], 10, null, 0.92, 1); // prettier-ignore
+      dry(s, P_CLAY, 0.7).beam([0.06, 0.8, -0.08], [0.1, 1.08, -0.12], 0.13, 0.1, 7);
+      dry(s, P_CLAY, 0.4).beam([0, 0.46, 0.3], [0, 0.4, 0.42], 0.06, 0.05, 5);
+    });
+  }
 }
 const rrs = (s, r) => (s.rnd() * 2 - 1) * r;
 
@@ -727,7 +766,7 @@ places.pit.style = {
   float drag=smoothstep(.56,.66,texture(uDet,vec2(p.x*.018+.3,p.y*.21)).b+(b.b-.5)*.3)*m1;
   float pale=is*jn*.55*smoothstep(.30,.55,w.r+a.b*.4-.12)+(1.-is)*(1.-smoothstep(.04,.17,rut+(a.r-.5)*.12))*smoothstep(.46,.60,b.b*.5+w.b*.5)*.5+(rg*.7+mr*.6)*dryb*.16;
   f.ink=max(0.,f.ink-pale*uNit*1.1);
-  f.c=mix(f.c,f.c*(mix(vec3(.74,.76,.84),vec3(1.16,1.22,1.24),m1)+vec3(.20,.22,.20)*m2+vec3(.26)*drag-vec3(.16)*edge)+uLite*(.10*pale+.035*is*step(.70,id)),uNit);
-  f.c=mix(f.c,mix(uPap,uLite,.5)*1.05,clamp(pale,0.,1.)*uNit*.55);}
+  f.c=mix(f.c,f.c*(mix(vec3(.72,.76,.86),vec3(1.34,1.42,1.40),m1)+vec3(.26,.30,.28)*m2+vec3(.26)*drag-vec3(.16)*edge)+uLite*(.12*pale+.085*is*step(.55,id)*(.35+.65*id)*(.6+.8*a.r)),uNit);
+  f.c=mix(f.c,mix(uPap,uLite,.5)*1.05,clamp(pale*1.35,0.,1.)*uNit*.60);}
  f.c=drained(f.c,p);`,
 };

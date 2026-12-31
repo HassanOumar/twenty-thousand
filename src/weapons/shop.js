@@ -7,11 +7,12 @@
 //   shop.earned               what the last night paid: { sum, parts: [[name, number], …] }
 //   shop.door()               the next closed place and what is missing: { id, left } or null
 const shop = (() => {
-  const PRICE = [3000, 5000, 20000, 50000, 100000],
+  // a night that is lost early pays about 6,000, one that is lost at the last giant 35,000, a won one 60,000: the third jar of a shelf is one or two won nights, the last one four
+  const PRICE = [15000, 30000, 60000, 150000, 280000],
     // the first night that ends buys two first steps; each of the next three buys one: what is missing is a gift. HELP: the most that such a night gives
     FIRST = 2 * PRICE[0],
     EARLY = 4,
-    HELP = 4000,
+    HELP = 15000,
     GIANT = 2000,
     // The first step of every shelf is the largest: it must be felt in the very next night.
     // [sentence, number before, number after, what it adds: metres of line, metres of blast, strength of weapons, step of the first weapon, health, dashes, falls forgiven]
@@ -133,18 +134,18 @@ const shop = (() => {
     if (n >= EARLY || (hero.alive && winT < 0) || save.get('sum.nights', 0) > EARLY * 3) return;
     save.set('shop.early', n + 1);
     const cheapest = min(...Object.keys(SHELF).map((k) => me.price(k) ?? Infinity)),
-      more = n ? min(HELP, cheapest - has) : FIRST - has;
+      more = n ? min(HELP, cheapest - has) : max(FIRST - has, winT >= 0 ? FIRST / 2 : 0); // won at the first go: more than for a lost one
     if (!(more > 0)) return;
     pay.sum += more;
     pay.parts.push([n ? 'Gift for a new master' : 'Gift for your first night', more]);
   }
-  // what this night pays, up to now. Whatever the ring and its powers broke counts double
+  // what this night pays, up to now. Whatever the ring and its powers broke counts half as much again
   me.pays = () => {
     let rings = 0;
     for (const k in tally) if (k === 'ring' || UP[k]?.kind === 'ring') rings += tally[k];
     const parts = [
         ['Soldiers', kills],
-        ['Extra for rings', min(kills, rings)],
+        ['Extra for rings', Math.round(min(kills, rings) / 2)],
         ['Giants', facts.giants * GIANT],
       ],
       more = vowWorth() - 1;

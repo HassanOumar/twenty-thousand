@@ -4,6 +4,12 @@
 // its foot, and it lies there flat, the hub springs open and shows the lamp: one runs in between the spokes (giants/fight.js). Every phase breaks spokes.
 const WHN = 20, // pieces of the rim
   WHR = 8.6; // radius to the middle of the rim
+// what is painted on it (giants/giant-ink.js): red lacquer and gold, and a pale hoop of iron outside, so that one sees the whole ring when it lies
+const WHEELSKIN = {
+  rim: (gold) => (q) => (q.c > 0.72 ? HUES.ivory : q.c < -0.72 ? HUES.wine : gold ? dyed(HUES.pale, HUES.gold, abs(q.c)) : HUES.red),
+  spoke: (q) => (q.t < 0.2 || q.t > 0.84 ? HUES.red : HUES.pale),
+  hub: (q) => (abs(q.t - 0.5) < 0.16 ? HUES.gold : q.t < 0.08 || q.t > 0.92 ? HUES.pale : HUES.lack),
+};
 const QB = { SPOKE: WHN, HUB: WHN + 5 };
 // The nearest tower, pillar or statue in the lane from the wheel in the direction s, c: { p, at = how far it gets } or null
 function towerInLane(g, s, c, len) {
@@ -198,6 +204,7 @@ giantKinds.wheel = {
   far: 90,
   bones(S) {
     const b = [],
+      rims = [WHEELSKIN.rim(true), WHEELSKIN.rim(false)],
       sk = (l) => l.map((k) => [k[0], k[1] * S, k[2] * S]);
     // four dark and four light pieces, so that one sees it turn
     for (let k = 0; k < WHN; k++)
@@ -208,7 +215,7 @@ giantKinds.wheel = {
         tilt: 0.35,
         dense: 1.1,
         tone: k % 5 < 2 ? 1 : (t, s, c) => (c > 0.4 ? 0.5 : 0),
-        dye: (t, s, c) => (abs(c) > 0.75 ? DYE.BLACK : k % 5 < 2 ? DYE.GOLD : DYE.RED),
+        paint: rims[k % 5 < 2 ? 0 : 1],
         skin: sk([
           [0, 1.25, 0.7],
           [0.5, 1.35, 0.78],
@@ -222,7 +229,7 @@ giantKinds.wheel = {
         part: 3,
         tilt: 0.2,
         tone: k % 2 ? 1 : 0,
-        dye: DYE.GOLD,
+        paint: WHEELSKIN.spoke,
         skin: sk([
           [0, 0.6, 0.6],
           [0.5, 0.38, 0.38],
@@ -236,7 +243,7 @@ giantKinds.wheel = {
       dense: 1.3,
       tilt: 0.7,
       tone: 1,
-      dye: (t) => (abs(t - 0.5) < 0.12 ? DYE.GOLD : DYE.BLACK),
+      paint: WHEELSKIN.hub,
       eyes: [
         [0, 0.1 * S, 0.3 * S],
         [0, 3.9 * S, 0.3 * S],

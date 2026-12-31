@@ -1,4 +1,6 @@
 // ───────── the open heart of a giant (when it opens and what a blow costs it: giants/fight.js)
+// (where every program finds the skins of the giants: giants/giant-ink.js)
+Object.assign(styleU, { uGiantAt: 14, uGiantSkin: 15 });
 // A burning heart, larger than the hero, painted over everything. It jumps at every blow and gets a crack for each
 const pHeart = prog(
   `uniform mat4 uVP;uniform vec4 uAt;uniform vec2 uK;out vec2 c;void main(){c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec4 q=uVP*vec4(uAt.xyz,1.);q.xy+=c*uAt.w*uK;gl_Position=q;}`,
@@ -116,7 +118,7 @@ const heartWords = (() => {
     const [x, y, z] = g.K.fight.heart(g),
       [X, Y] = onScreen(x, y, z),
       up = abs(onScreen(x + 4.4 * g.S + 0.9, y, z)[0] - X), // over the flames, however near the camera is
-      seen = X > 0 && X < innerWidth && Y > 0 && Y < innerHeight; // out of the picture the gold arrow speaks alone
+      seen = X > 0 && X < innerWidth && Y > 0 && Y < innerHeight; // out of the picture the mark speaks alone
     p.style.visibility = seen ? '' : 'hidden';
     p.style.transform = `translate(${clamp(X - p.offsetWidth / 2, 14, innerWidth - p.offsetWidth - 14).toFixed(0)}px,${clamp(Y - up - p.offsetHeight, 90 * wordSize(), innerHeight * 0.8).toFixed(0)}px)`;
   };

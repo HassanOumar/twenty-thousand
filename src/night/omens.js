@@ -69,7 +69,9 @@ on('reset', () => {
   wet = [];
   beats = [];
 });
+on('win', () => (omens = []));
 on('step', (dt) => {
+  if (winT >= 0) omens = omens.filter((o) => o.soft); // the night is won: nothing threatens any more, whatever was still on its way
   for (let k = omens.length; k--; ) {
     const o = omens[k];
     o.t += dt;
@@ -148,6 +150,7 @@ void main(){vec2 m=c*a.zw;float n=texture(uDet,m*.07+k.y*7.).r,r=length(c),R=a.z
   v=over(v,mix(red,bone,.25+.6*last),in1*smoothstep(.032,.010,abs(f-q))*step(.01,q)*.85*dry);
   float rand=.16+.20*texture(uDet,vec2(al*.06+k.y*2.,.37)).r;v=over(v,mix(red,deep,.30),body*smoothstep(.02,.10,d)*smoothstep(rand+.34,rand,d+(hair-.5)*.30)*.92*(1.-.45*gap)); // the pigment gathers at the edge
   v=over(v,mix(deep,dark,mix(.75,.35,uNit)),body*smoothstep(-.12,-.02,d)*smoothstep(rand*.75,rand*.25,d+(hair-.5)*.14)*mix(dry,1.,.35)*(lane?.25+.75*wet:1.));
+  if(uMan.w>0.)v=over(v,bone,body*smoothstep(-.30,-.24,d)*smoothstep(.0,-.07,d)); // seen through a red roof only its pale edge tells it from the roof
   if(on){v=over(v,bone,.9*smoothstep(-.30,-.25,d)*smoothstep(-.11,-.16,d));v=over(v,dark,smoothstep(-.15,-.09,d)*smoothstep(.24,.12,d));}}
  else if(t<2.5){ // wet ground: water with a shore, rings that run outwards, light on it
   float lob=texture(uDet,c/(r+.001)*.10+k.y*5.).r,d=1.-r+(lob-.52)*.42+(n-.5)*.10;if(d<.0)discard;float w=0.;

@@ -34,7 +34,7 @@ function againstWalls(h, low) {
 }
 function step(dt) {
   if (stop > 0) {
-    stop -= dt;
+    stop -= dt / max(0.1, slow); // seconds of the player: in slow motion a stop is no longer than at any other time
     return;
   }
   tick++;
@@ -59,7 +59,7 @@ function step(dt) {
   let ix = 0,
     iz = 0;
   if (h.alive) {
-    if (state === 'title' || botOn) [ix, iz] = state === 'title' || botDumb ? bot() : ringBot();
+    if (state === 'title' || botOn) [ix, iz] = state === 'title' ? showWay() : botDumb ? bot() : ringBot();
     else {
       [ix, iz] = hands.dir();
       if (!ix && !iz && mouse.down) {
@@ -198,14 +198,14 @@ function step(dt) {
       }
     }
   }
-  // the next choice: weapons/upgrades.js knows the price and the pause between two. It waits until a giant has made its entrance, and while one is open to him
-  // Whoever pressed E gets it at once
+  // the next choice: weapons/upgrades.js knows the price and the pause between two. It opens when the player asks for it, never by itself; a test player gets it
+  // in a calm moment
   if (
     state === 'play' &&
     winT < 0 &&
     !pending &&
     !stage.on &&
-    (asked ? due() && offer().some(Boolean) : !giants.some(giantOpen) && !still() && mayChoose())
+    (asked ? due() : botOn && !giants.some(giantOpen) && !still() && mayChoose())
   )
     openChoice();
   // the dead leave the list
@@ -238,14 +238,16 @@ let botDumb = false,
   botOn = false,
   botA = 0,
   botT = 0;
+// in a night, and behind the title, where the hero plays by himself (showWay, engine/bot.js)
+const fighting = () => state === 'play' || state === 'title';
 function dash() {
   const h = hero;
-  if (state !== 'play' || !h.alive || h.dash > 0) return;
+  if (!fighting() || !h.alive || h.dash > 0) return;
   if (h.charges < 1 || h.thrown > 0 || h.down > 0) {
     emit('nodash');
     return;
   }
-  let [x, z] = botOn ? [0, 0] : hands.dir();
+  let [x, z] = botOn || state === 'title' ? [0, 0] : hands.dir();
   if (!x && !z) {
     x = h.ux;
     z = h.uz;
@@ -260,7 +262,7 @@ function dash() {
   h.ux = x / l;
   h.uz = z / l;
   events.dashed = 1;
-  snd.dash();
+  if (state === 'play') snd.dash();
   emit('dash');
 }
 function bot() {

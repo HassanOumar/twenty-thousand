@@ -211,12 +211,14 @@ function crowd(dt) {
     hz = hero.z,
     live = hero.alive,
     pace = (live ? 1 : 0.4) * (1 + run * 0.0017),
+    storm = (dir.storm = max(0, (dir.storm || 0) - dt)),
     kS = 1 - exp(-5 * dt),
     kT = 1 - exp(-9 * dt),
     kC = 1 - exp(-2 * dt);
   for (let t = 0; t < KIND.length; t++) lives[t] = life(t);
+  moodSpeed[CHASE] = 1 + GAP_RUN.more * min(1, storm / 0.5); // night/director.js
   if (army) {
-    army.walk(nA, dt, hx, hz, run, clk, pace, kS, kT, kC, winT >= 0 ? 1 : 0, dread.r);
+    army.walk(nA, dt, hx, hz, run, clk, pace, kS, kT, kC, winT >= 0 ? 1 : 0);
     army.grid(nA);
     army.press(nA, tick);
   } else {
@@ -225,7 +227,8 @@ function crowd(dt) {
     slowPress(hx, hz);
   }
   // the hero in the crowd; who glides over their heads (weapons/makers.js) touches nobody
-  let n = 0;
+  let n = 0,
+    met = 0;
   if (live && !(hero.y > 0.8)) {
     const dashing = hero.dash > 0,
       r = dashing ? 1.6 : 0.95;
@@ -236,12 +239,14 @@ function crowd(dt) {
         px[i] += dx * f * 0.7;
         pz[i] += dz * f * 0.7;
         furrow(i, dx, dz, d, dashing); // weapons/weight.js
+        if (d < r && dx * hero.vx + dz * hero.vz > 0) met++;
       } else if (dashing && py[i] < 1.4) furrow(i, dx, dz, d, true);
       // who kneels (night/flags.js) or lies on his back hurts nobody
       if (st[i] && d < 1.45 + rad[i] - 0.31 && py[i] < 1 && act[i] > -0.5 && low[i] < 0.3) n += ty[i] === 2 ? 3 : 1;
     });
   }
   hero.cont = n;
+  if (hero.dash > 0) intoCrowd(met, dt); // weapons/dash.js
 }
 // Calls f(i, dx, dz, distance) for every soldier within r. f may break soldiers and may search again.
 let listTop = 0;
